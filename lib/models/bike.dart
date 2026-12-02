@@ -1,3 +1,5 @@
+import '../data/bike_catalog.dart';
+
 class Bike {
   final String id;
   final String plateNumber; // e.g. BKE-101
@@ -5,9 +7,11 @@ class Bike {
   final String? zoneId;
   final String make;
   final String model;
+  final String bikeType;
   final String color;
   final int manufactureYear;
   final String? chassisNumber;
+  final String? imageUrl;
   String inspectionStatus; // 'PENDING', 'PASSED', 'FLAGGED'
   bool isInspected;
   double totalDuesPaid;
@@ -27,9 +31,11 @@ class Bike {
     this.zoneId,
     this.make = 'Bajaj',
     required this.model,
+    String? bikeType,
     this.color = 'Red',
     this.manufactureYear = 2023,
     this.chassisNumber,
+    this.imageUrl,
     this.inspectionStatus = 'PENDING',
     this.isInspected = false,
     this.totalDuesPaid = 0.0,
@@ -39,24 +45,32 @@ class Bike {
     this.riderPhone,
     this.riderCode,
     this.zoneName,
-  })  : createdAt = createdAt ?? DateTime.now(),
+  })  : bikeType = bikeType ?? BikeCatalog.resolveSpecForBike(make, model).typeName,
+        createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();
 
   bool get isPassed => inspectionStatus == 'PASSED';
   bool get isPending => inspectionStatus == 'PENDING';
   bool get isFlagged => inspectionStatus == 'FLAGGED';
 
+  String get resolvedImageUrl => BikeCatalog.resolveBikeImage(make, model, imageUrl);
+
   factory Bike.fromJson(Map<String, dynamic> json) {
+    final make = json['make'] as String? ?? 'Bajaj';
+    final model = json['model'] as String;
     return Bike(
       id: json['id'] as String,
       plateNumber: json['plate_number'] as String,
       riderId: json['rider_id'] as String,
       zoneId: json['zone_id'] as String?,
-      make: json['make'] as String? ?? 'Bajaj',
-      model: json['model'] as String,
+      make: make,
+      model: model,
+      bikeType: json['bike_type'] as String? ??
+          BikeCatalog.resolveSpecForBike(make, model).typeName,
       color: json['color'] as String? ?? 'Red',
       manufactureYear: json['manufacture_year'] as int? ?? 2023,
       chassisNumber: json['chassis_number'] as String?,
+      imageUrl: json['image_url'] as String?,
       inspectionStatus: json['inspection_status'] as String? ?? 'PENDING',
       isInspected: json['is_inspected'] as bool? ?? false,
       totalDuesPaid: (json['total_dues_paid'] as num?)?.toDouble() ?? 0.0,
@@ -81,9 +95,11 @@ class Bike {
       'zone_id': zoneId,
       'make': make,
       'model': model,
+      'bike_type': bikeType,
       'color': color,
       'manufacture_year': manufactureYear,
       'chassis_number': chassisNumber,
+      'image_url': resolvedImageUrl,
       'inspection_status': inspectionStatus,
       'is_inspected': isInspected,
       'total_dues_paid': totalDuesPaid,

@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
-import '../models/rider.dart';
-import '../models/bike.dart';
+import '../controllers/auth_controller.dart';
 import '../controllers/union_controller.dart';
+import '../models/rider.dart';
+import '../widgets/app_media.dart';
+import '../widgets/app_svg.dart';
 import '../widgets/status_pill.dart';
 import 'bike_detail_screen.dart';
-import 'rider_ledger_screen.dart';
 import 'disputes_screen.dart';
+import 'rider_ledger_screen.dart';
 
-/// Screen 5: Rider Compliance & Licence Profile Screen
-/// Full rider identity, licence number, phone, assigned Freetown station zone,
-/// registration date, and bike compliance summary.
+/// Rider Compliance & Licence Profile Screen with real rider photo / placeholder.
 class RiderProfileScreen extends StatelessWidget {
   final Rider? rider;
 
@@ -19,12 +19,14 @@ class RiderProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final union = context.watch<UnionController>();
+    final auth = context.watch<AuthController>();
 
-    final targetRider = rider ?? (union.riders.isNotEmpty ? union.riders.first : null);
-    final linkedBike = targetRider != null
+    final targetRider = rider ??
+        auth.currentRider ??
+        (union.riders.isNotEmpty ? union.riders.first : null);
+    final linkedBike = targetRider != null && union.bikes.isNotEmpty
         ? union.bikes.firstWhere(
             (b) => b.riderId == targetRider.id,
             orElse: () => union.bikes.first,
@@ -38,14 +40,18 @@ class RiderProfileScreen extends StatelessWidget {
       );
     }
 
+    final avatarUrl = (auth.currentRider?.id == targetRider.id)
+        ? (auth.currentProfile?.avatarUrl ?? targetRider.avatarUrl)
+        : targetRider.avatarUrl;
+
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Rider Compliance Profile'),
+        title: const Text('Rider Profile'),
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.report_problem_outlined),
+            icon: const AppSvg(AppSvgIcon.gavel, size: 20),
             tooltip: 'File Appeal',
             onPressed: () {
               Navigator.push(
@@ -62,42 +68,28 @@ class RiderProfileScreen extends StatelessWidget {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18.0),
+        padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            // Top Header Card with Rider Code Badge
+            // Top Header Card with Real Rider Photo
             Container(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppTheme.primaryGreen, Color(0xFF0B6B3C)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: isDark ? const Color(0xFF161E2E) : Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.primaryGreen.withOpacity(0.3),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                border: Border.all(
+                  color: isDark ? const Color(0xFF273244) : const Color(0xFFE2E8F0),
+                ),
               ),
               child: Column(
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        radius: 32,
-                        backgroundColor: Colors.white,
-                        child: Text(
-                          targetRider.riderCode,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: AppTheme.primaryGreen,
-                          ),
-                        ),
+                      UserAvatar(
+                        imageUrl: avatarUrl,
+                        radius: 34,
+                        borderColor: AppTheme.primaryGreen,
+                        borderWidth: 2,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -107,29 +99,33 @@ class RiderProfileScreen extends StatelessWidget {
                             Text(
                               targetRider.fullName,
                               style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 3),
                             Text(
-                              'Phone: ${targetRider.phoneNumber}',
-                              style: const TextStyle(fontSize: 13, color: Colors.white70),
+                              '${targetRider.riderCode} • ${targetRider.phoneNumber}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                              ),
                             ),
                             const SizedBox(height: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(10),
+                                color: AppTheme.primaryGreen.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                'Terminal: ${targetRider.zoneName ?? "Freetown Zone"}',
+                                targetRider.zoneName ?? 'Freetown Terminal',
                                 style: const TextStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.primaryGreen,
                                 ),
                               ),
                             ),
@@ -138,20 +134,20 @@ class RiderProfileScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const Divider(color: Colors.white24, height: 28),
+                  const Divider(height: 26),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildHeaderStat('Union Status', targetRider.status, Colors.white),
+                      _buildHeaderStat('Status', targetRider.status, AppTheme.primaryGreen),
                       _buildHeaderStat(
                         'Dues Paid',
-                        AppTheme.formatLeones(targetRider.totalDuesPaid),
-                        AppTheme.goldenAmber,
+                        AppTheme.formatLeones(targetRider.totalDuesPaid ?? 0.0),
+                        isDark ? Colors.white : const Color(0xFF0F172A),
                       ),
                       _buildHeaderStat(
                         'Inspection',
                         targetRider.inspectionStatus ?? 'PENDING',
-                        Colors.white,
+                        AppTheme.goldenAmber,
                       ),
                     ],
                   ),
@@ -159,38 +155,34 @@ class RiderProfileScreen extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
 
-            // Official Driver's Licence & Identity Specs Card
+            // Licence & Identity Verification Card
             Card(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                ),
-              ),
+              color: isDark ? const Color(0xFF161E2E) : Colors.white,
               child: Padding(
-                padding: const EdgeInsets.all(18.0),
+                padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.badge_rounded, color: AppTheme.accentBlue),
+                        AppSvg(AppSvgIcon.badge, color: AppTheme.accentBlue, size: 18),
                         SizedBox(width: 8),
                         Text(
-                          'Licence & Identity Verification',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          'Licence & Identity',
+                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
-                    const Divider(height: 24),
-                    _buildInfoRow('Driver\'s Licence #', targetRider.licenseNumber, isHighlight: true),
-                    _buildInfoRow('Rider Code (Union ID)', targetRider.riderCode),
-                    _buildInfoRow('Registration Date', AppTheme.formatDateOnly(targetRider.registeredAt)),
+                    const Divider(height: 22),
+                    _buildInfoRow('Driver\'s Licence #', targetRider.licenseNumber,
+                        isHighlight: true),
+                    _buildInfoRow('Rider Union ID', targetRider.riderCode),
+                    _buildInfoRow(
+                        'Registered', AppTheme.formatDateOnly(targetRider.registeredAt)),
                     _buildInfoRow('Station Terminal', targetRider.zoneName ?? 'Lumley Junction'),
-                    _buildInfoRow('Operating City', 'Freetown, Sierra Leone'),
+                    _buildInfoRow('City', 'Freetown, Sierra Leone'),
                   ],
                 ),
               ),
@@ -200,36 +192,30 @@ class RiderProfileScreen extends StatelessWidget {
 
             // Emergency Contact Card
             Card(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                ),
-              ),
+              color: isDark ? const Color(0xFF161E2E) : Colors.white,
               child: Padding(
-                padding: const EdgeInsets.all(18.0),
+                padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.contact_phone_rounded, color: AppTheme.statusPending),
+                        AppSvg(AppSvgIcon.phone, color: AppTheme.statusPending, size: 18),
                         SizedBox(width: 8),
                         Text(
-                          'Emergency Contact Information',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          'Emergency Contact',
+                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
-                    const Divider(height: 24),
+                    const Divider(height: 22),
                     _buildInfoRow(
-                      'Emergency Contact',
-                      targetRider.emergencyContactName ?? 'Fatmata Bah',
+                      'Contact Name',
+                      targetRider.emergencyContactName ?? 'Not provided',
                     ),
                     _buildInfoRow(
-                      'Emergency Phone',
-                      targetRider.emergencyContactPhone ?? '076998811',
+                      'Contact Phone',
+                      targetRider.emergencyContactPhone ?? 'Not provided',
                     ),
                   ],
                 ),
@@ -238,84 +224,91 @@ class RiderProfileScreen extends StatelessWidget {
 
             const SizedBox(height: 14),
 
-            // Linked Motorcycle Fleet Card
+            // Linked Motorcycle Card with Real Bike Photo
             if (linkedBike != null)
               Card(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(18.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                color: isDark ? const Color(0xFF161E2E) : Colors.white,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppPhoto(
+                      imageSource: linkedBike.resolvedImageUrl,
+                      height: 140,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Icon(Icons.two_wheeler_rounded, color: AppTheme.primaryGreen),
-                              SizedBox(width: 8),
-                              Text(
-                                'Linked Okada Motorcycle',
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                              const Row(
+                                children: [
+                                  AppSvg(
+                                    AppSvgIcon.motorcycle,
+                                    color: AppTheme.primaryGreen,
+                                    size: 18,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Assigned Motorcycle',
+                                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                              StatusPill(status: linkedBike.inspectionStatus),
+                            ],
+                          ),
+                          const Divider(height: 22),
+                          _buildInfoRow('Plate Number', linkedBike.plateNumber, isHighlight: true),
+                          _buildInfoRow('Bike Type', linkedBike.bikeType),
+                          _buildInfoRow('Make & Model', '${linkedBike.make} ${linkedBike.model}'),
+                          _buildInfoRow(
+                              'Colour & Year', '${linkedBike.color} • ${linkedBike.manufactureYear}'),
+                          _buildInfoRow('Chassis / VIN', linkedBike.chassisNumber ?? 'N/A'),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => BikeDetailScreen(bike: linkedBike),
+                                      ),
+                                    );
+                                  },
+                                  child: const Text('Bike Specs'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => RiderLedgerScreen(
+                                          rider: targetRider,
+                                          bike: linkedBike,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: const Text('Bike Ledger'),
+                                ),
                               ),
                             ],
                           ),
-                          StatusPill(status: linkedBike.inspectionStatus),
                         ],
                       ),
-                      const Divider(height: 24),
-                      _buildInfoRow('Plate Number', linkedBike.plateNumber, isHighlight: true),
-                      _buildInfoRow('Make & Model', '${linkedBike.make} ${linkedBike.model}'),
-                      _buildInfoRow('Colour & Year', '${linkedBike.color} • ${linkedBike.manufactureYear}'),
-                      _buildInfoRow('Chassis / VIN', linkedBike.chassisNumber ?? 'N/A'),
-                      _buildInfoRow('Total Dues Paid', AppTheme.formatLeones(linkedBike.totalDuesPaid)),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => BikeDetailScreen(bike: linkedBike),
-                                  ),
-                                );
-                              },
-                              child: const Text('View Bike Specs'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => RiderLedgerScreen(
-                                      rider: targetRider,
-                                      bike: linkedBike,
-                                    ),
-                                  ),
-                                );
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.primaryGreen,
-                                foregroundColor: Colors.white,
-                              ),
-                              child: const Text('Bike Ledger'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -331,14 +324,14 @@ class RiderProfileScreen extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 10, color: Colors.white70),
+          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 3),
         Text(
           value,
           style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
             color: color,
           ),
         ),
@@ -348,20 +341,22 @@ class RiderProfileScreen extends StatelessWidget {
 
   Widget _buildInfoRow(String label, String value, {bool isHighlight = false}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
+      padding: const EdgeInsets.symmetric(vertical: 5.5),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 13, color: Colors.grey),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: isHighlight ? FontWeight.bold : FontWeight.w600,
-              color: isHighlight ? AppTheme.primaryGreen : null,
+          Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isHighlight ? FontWeight.w700 : FontWeight.w600,
+                color: isHighlight ? AppTheme.primaryGreen : null,
+              ),
             ),
           ),
         ],

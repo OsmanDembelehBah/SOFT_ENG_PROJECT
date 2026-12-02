@@ -17,6 +17,8 @@ import 'views/stations_screen.dart';
 import 'views/executive_analytics_screen.dart';
 import 'views/disputes_screen.dart';
 import 'views/announcements_screen.dart';
+import 'views/bike_catalog_screen.dart';
+import 'views/register_rider_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,6 +46,7 @@ class TransitFlowApp extends StatelessWidget {
           '/': (context) => const SplashScreen(),
           '/onboarding': (context) => const OnboardingScreen(),
           '/auth': (context) => const AuthScreen(),
+          '/register-rider': (context) => const RegisterRiderScreen(),
           '/home': (context) => const HomeShell(),
           '/dashboard': (context) => const RiderHomeDashboard(),
           '/profile': (context) => const RiderProfileScreen(),
@@ -54,6 +57,8 @@ class TransitFlowApp extends StatelessWidget {
           '/analytics': (context) => const ExecutiveAnalyticsScreen(),
           '/disputes': (context) => const DisputesScreen(),
           '/announcements': (context) => const AnnouncementsScreen(),
+          '/notifications': (context) => const AnnouncementsScreen(initialTabIndex: 1),
+          '/bike-catalog': (context) => const BikeCatalogScreen(),
         },
       ),
     );

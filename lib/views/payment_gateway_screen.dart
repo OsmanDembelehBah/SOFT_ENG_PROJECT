@@ -4,13 +4,10 @@ import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/union_controller.dart';
 import '../models/fee_type.dart';
-import '../models/bike.dart';
-import '../models/rider.dart';
+import '../widgets/app_svg.dart';
 import 'payment_receipt_screen.dart';
 
-/// Screen 6: Direct Union Payment Gateway Screen
-/// Select Daily Levy (Le 25,000), Safety Fine (Le 15,000), Annual Permit (Le 100,000),
-/// or Custom Amount with instant input validation and fee breakdown.
+/// Direct Union Payment Gateway Screen
 class PaymentGatewayScreen extends StatefulWidget {
   final String? preselectedRiderId;
   final String? preselectedBikeId;
@@ -45,24 +42,20 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _initSelections();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initSelections());
   }
 
   void _initSelections() {
     final union = context.read<UnionController>();
     final auth = context.read<AuthController>();
 
-    // 1. Resolve Rider
     String? riderId = widget.preselectedRiderId ?? auth.currentRider?.id;
     if (riderId == null && union.riders.isNotEmpty) {
       riderId = union.riders.first.id;
     }
 
-    // 2. Resolve Bike
     String? bikeId = widget.preselectedBikeId ?? auth.currentBike?.id;
-    if (bikeId == null && riderId != null) {
+    if (bikeId == null && riderId != null && union.bikes.isNotEmpty) {
       final b = union.bikes.firstWhere(
         (bk) => bk.riderId == riderId,
         orElse: () => union.bikes.first,
@@ -70,7 +63,6 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
       bikeId = b.id;
     }
 
-    // 3. Resolve Fee Type
     FeeType? fee;
     if (widget.preselectedFeeCode != null) {
       fee = union.feeTypes.firstWhere(
@@ -115,30 +107,17 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
       _selectedFeeTypeId = fee.id;
       _isCustomAmount = fee.isCustomAllowed;
       _validationError = null;
-
-      if (fee.isCustomAllowed) {
-        _resolvedAmount = double.tryParse(_customAmountController.text) ?? 0.0;
-      } else {
-        _resolvedAmount = fee.defaultAmount;
-      }
+      _resolvedAmount = fee.isCustomAllowed
+          ? (double.tryParse(_customAmountController.text) ?? 0.0)
+          : fee.defaultAmount;
     });
   }
 
   void _validateAndSubmit() async {
-    setState(() {
-      _validationError = null;
-    });
+    setState(() => _validationError = null);
 
-    if (_selectedBikeId == null) {
-      setState(() => _validationError = 'Please select a motorcycle plate.');
-      return;
-    }
-    if (_selectedRiderId == null) {
-      setState(() => _validationError = 'Please select a registered rider.');
-      return;
-    }
-    if (_selectedFeeTypeId == null) {
-      setState(() => _validationError = 'Please select a union fee category.');
+    if (_selectedBikeId == null || _selectedRiderId == null || _selectedFeeTypeId == null) {
+      setState(() => _validationError = 'Please select a motorcycle and fee category.');
       return;
     }
 
@@ -146,16 +125,14 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
     if (_isCustomAmount) {
       final parsed = double.tryParse(_customAmountController.text.trim());
       if (parsed == null || parsed <= 0) {
-        setState(() => _validationError =
-            'Invalid payment amount. Amount must be a positive number greater than 0.');
+        setState(() => _validationError = 'Please enter a valid positive amount.');
         return;
       }
       finalAmount = parsed;
     }
 
     if (finalAmount <= 0) {
-      setState(() => _validationError =
-          'Payment amount must be strictly greater than Le 0.00.');
+      setState(() => _validationError = 'Amount must be greater than Le 0.00.');
       return;
     }
 
@@ -174,8 +151,6 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
       );
 
       if (!mounted) return;
-
-      // Navigate to digital receipt screen
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -187,89 +162,58 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
         ),
       );
     } catch (e) {
-      setState(() {
-        _validationError = e.toString().replaceAll('Exception: ', '');
-      });
+      setState(() => _validationError = e.toString().replaceAll('Exception: ', ''));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final union = context.watch<UnionController>();
-
     final bikes = union.bikes;
     final feeTypes = union.feeTypes;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Direct Union Payment Gateway'),
+        title: const Text('Pay Union Dues'),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18.0),
+        padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Top Gateway Trust Header
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppTheme.primaryGreen.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.primaryGreen.withOpacity(0.3)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.lock_rounded, color: AppTheme.primaryGreen, size: 20),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Zero Cash Leakage • Immutable Append-Only Ledger • Instant Digital Receipts',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.primaryGreenDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            // 1. Select Motorcycle (Plate & Linked Rider)
+            // Motorcycle selector
             Card(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                ),
-              ),
+              color: isDark ? const Color(0xFF161E2E) : Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Target Motorcycle & Rider',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                      'Motorcycle & Rider',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
-                      value: _selectedBikeId,
+                      initialValue: _selectedBikeId,
+                      isExpanded: true,
                       decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.two_wheeler_rounded),
-                        labelText: 'Select Commercial Motorcycle',
+                        prefixIcon: Padding(
+                          padding: EdgeInsets.all(13),
+                          child: AppSvg(AppSvgIcon.motorcycle, size: 18),
+                        ),
+                        labelText: 'Select Motorcycle',
                       ),
                       items: bikes.map((b) {
                         return DropdownMenuItem<String>(
                           value: b.id,
-                          child: Text('${b.plateNumber} (${b.riderName ?? "Rider"} - ${b.model})'),
+                          child: Text(
+                            '${b.plateNumber} (${b.riderName ?? "Rider"} - ${b.model})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         );
                       }).toList(),
                       onChanged: (val) {
@@ -287,89 +231,93 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
-            // 2. Select Union Tariff / Fee Type
+            // Fee category
             Card(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                ),
-              ),
+              color: isDark ? const Color(0xFF161E2E) : Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Union Tariff Category',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                      'Fee Category',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 12),
-                    ...feeTypes.map((fee) {
-                      final isSelected = fee.id == _selectedFeeTypeId;
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppTheme.primaryGreen.withOpacity(0.1)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSelected
-                                ? AppTheme.primaryGreen
-                                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                            width: isSelected ? 1.5 : 1.0,
-                          ),
-                        ),
-                        child: RadioListTile<String>(
-                          value: fee.id,
-                          groupValue: _selectedFeeTypeId,
-                          activeColor: AppTheme.primaryGreen,
-                          title: Text(
-                            fee.name,
-                            style: TextStyle(
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                              fontSize: 14,
+                    RadioGroup<String>(
+                      groupValue: _selectedFeeTypeId,
+                      onChanged: (val) {
+                        if (val == null) return;
+                        final fee = feeTypes.firstWhere((f) => f.id == val);
+                        _onFeeTypeChanged(fee);
+                      },
+                      child: Column(
+                        children: feeTypes.map((fee) {
+                          final isSelected = fee.id == _selectedFeeTypeId;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppTheme.primaryGreen.withValues(alpha: 0.08)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppTheme.primaryGreen
+                                    : (isDark
+                                        ? const Color(0xFF273244)
+                                        : const Color(0xFFE2E8F0)),
+                                width: isSelected ? 1.5 : 1.0,
+                              ),
                             ),
-                          ),
-                          subtitle: Text(
-                            fee.description ?? '',
-                            style: const TextStyle(fontSize: 11, color: Colors.grey),
-                          ),
-                          secondary: Text(
-                            fee.isCustomAllowed
-                                ? 'Custom'
-                                : AppTheme.formatLeones(fee.defaultAmount),
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              color: isSelected ? AppTheme.primaryGreen : null,
+                            child: RadioListTile<String>(
+                              value: fee.id,
+                              activeColor: AppTheme.primaryGreen,
+                              title: Text(
+                                fee.name,
+                                style: TextStyle(
+                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              subtitle: Text(
+                                fee.description ?? '',
+                                style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                              ),
+                              secondary: Text(
+                                fee.isCustomAllowed
+                                    ? 'Custom'
+                                    : AppTheme.formatLeones(fee.defaultAmount),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: isSelected ? AppTheme.primaryGreen : null,
+                                ),
+                              ),
                             ),
-                          ),
-                          onChanged: (_) => _onFeeTypeChanged(fee),
-                        ),
-                      );
-                    }),
-
+                          );
+                        }).toList(),
+                      ),
+                    ),
                     if (_isCustomAmount) ...[
                       const SizedBox(height: 8),
                       TextField(
                         controller: _customAmountController,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         decoration: const InputDecoration(
-                          labelText: 'Enter Custom Amount (Sierra Leonean Leones)',
+                          labelText: 'Custom Amount (Le)',
                           prefixText: 'Le ',
-                          prefixIcon: Icon(Icons.attach_money_rounded),
+                          prefixIcon: Padding(
+                            padding: EdgeInsets.all(13),
+                            child: AppSvg(AppSvgIcon.wallet, size: 18),
+                          ),
                           hintText: 'e.g. 50000.00',
                         ),
                         onChanged: (val) {
                           final parsed = double.tryParse(val.trim());
-                          setState(() {
-                            _resolvedAmount = parsed ?? 0.0;
-                          });
+                          setState(() => _resolvedAmount = parsed ?? 0.0);
                         },
                       ),
                     ],
@@ -378,68 +326,67 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
-            // 3. Payment Method & Notes
+            // Payment Method & Notes
             Card(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                ),
-              ),
+              color: isDark ? const Color(0xFF161E2E) : Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Payment Channel & Dispatch',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                      'Payment Method',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
-                      value: _selectedPaymentMethod,
+                      initialValue: _selectedPaymentMethod,
+                      isExpanded: true,
                       decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.account_balance_wallet_rounded),
-                        labelText: 'Payment Method',
+                        prefixIcon: Padding(
+                          padding: EdgeInsets.all(13),
+                          child: AppSvg(AppSvgIcon.creditCard, size: 18),
+                        ),
+                        labelText: 'Channel',
                       ),
                       items: const [
                         DropdownMenuItem(
                           value: 'CASH_OFFICIAL',
-                          child: Text('Cash at Station (Official Marshal)'),
+                          child: Text('Cash at Station Marshal', overflow: TextOverflow.ellipsis),
                         ),
                         DropdownMenuItem(
                           value: 'ORANGE_MONEY',
-                          child: Text('Orange Money Sierra Leone'),
+                          child: Text('Orange Money SL', overflow: TextOverflow.ellipsis),
                         ),
                         DropdownMenuItem(
                           value: 'AFRICEL_MONEY',
-                          child: Text('Africell Money (Afrimoney)'),
+                          child: Text('Africell Money (Afrimoney)', overflow: TextOverflow.ellipsis),
                         ),
                         DropdownMenuItem(
                           value: 'CARD',
-                          child: Text('Debit / ATM Card'),
+                          child: Text('Debit / ATM Card', overflow: TextOverflow.ellipsis),
                         ),
                         DropdownMenuItem(
                           value: 'ONLINE',
-                          child: Text('Online Union Banking Portal'),
+                          child: Text('Bank / Online Transfer', overflow: TextOverflow.ellipsis),
                         ),
                       ],
                       onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedPaymentMethod = val);
-                        }
+                        if (val != null) setState(() => _selectedPaymentMethod = val);
                       },
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _notesController,
                       decoration: const InputDecoration(
-                        labelText: 'Optional Memo / Station Notes',
-                        hintText: 'e.g. Lumley Junction morning terminal dues',
-                        prefixIcon: Icon(Icons.note_alt_outlined),
+                        labelText: 'Notes (Optional)',
+                        hintText: 'e.g. Morning terminal levy',
+                        prefixIcon: Padding(
+                          padding: EdgeInsets.all(13),
+                          child: AppSvg(AppSvgIcon.fileText, size: 18),
+                        ),
                       ),
                     ),
                   ],
@@ -447,69 +394,53 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
-            // 4. Financial Summary Card
+            // Total Summary
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                color: isDark ? const Color(0xFF161E2E) : Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                  color: isDark ? const Color(0xFF273244) : const Color(0xFFE2E8F0),
                 ),
               ),
-              child: Column(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Base Union Tariff', style: TextStyle(color: Colors.grey)),
-                      Text(AppTheme.formatLeones(_resolvedAmount)),
-                    ],
+                  const Text(
+                    'Total Payable',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                   ),
-                  const SizedBox(height: 6),
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Platform / Gateway Fee', style: TextStyle(color: Colors.grey)),
-                      Text('Le 0.00 (Zero Commission)', style: TextStyle(color: AppTheme.primaryGreen)),
-                    ],
-                  ),
-                  const Divider(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Total Payable Amount',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                      Text(
-                        AppTheme.formatLeones(_resolvedAmount),
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.primaryGreen,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    AppTheme.formatLeones(_resolvedAmount),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.primaryGreen,
+                    ),
                   ),
                 ],
               ),
             ),
 
             if (_validationError != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppTheme.statusFlagged.withOpacity(0.12),
+                  color: AppTheme.statusFlagged.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppTheme.statusFlagged),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppTheme.statusFlagged, size: 20),
+                    const AppSvg(
+                      AppSvgIcon.alertTriangle,
+                      color: AppTheme.statusFlagged,
+                      size: 18,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -526,30 +457,21 @@ class _PaymentGatewayScreenState extends State<PaymentGatewayScreen> {
               ),
             ],
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // Pay Action Button
             ElevatedButton(
               onPressed: union.isLoading ? null : _validateAndSubmit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryGreen,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                elevation: 2,
+                padding: const EdgeInsets.symmetric(vertical: 15),
               ),
               child: union.isLoading
                   ? const SizedBox(
-                      height: 22,
-                      width: 22,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2),
                     )
-                  : Text(
-                      'Confirm & Pay ${AppTheme.formatLeones(_resolvedAmount)}',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                    ),
+                  : Text('Confirm & Pay ${AppTheme.formatLeones(_resolvedAmount)}'),
             ),
-
             const SizedBox(height: 24),
           ],
         ),

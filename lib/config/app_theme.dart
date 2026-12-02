@@ -1,25 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../widgets/app_svg.dart';
 
 class AppTheme {
-  // Brand Color Palette (Sierra Leone Flag inspired: Green, White, Blue, with Gold accents)
-  static const Color primaryGreen = Color(0xFF0F9D58);
-  static const Color primaryGreenDark = Color(0xFF0B6B3C);
-  static const Color accentBlue = Color(0xFF1E88E5);
-  static const Color accentCyan = Color(0xFF00ACC1);
-  static const Color goldenAmber = Color(0xFFFFB300);
-  static const Color slateDark = Color(0xFF1E293B);
-  static const Color slateCard = Color(0xFF283548);
+  // Refined Teal & Union Fintech Palette
+  static const Color primaryTeal = Color(0xFF0D9488);
+  static const Color primaryTealDark = Color(0xFF0F766E);
+  static const Color primaryGreen = primaryTeal;
+  static const Color primaryGreenDark = primaryTealDark;
+  static const Color accentBlue = Color(0xFF2563EB);
+  static const Color accentCyan = Color(0xFF0891B2);
+  static const Color goldenAmber = Color(0xFFD97706);
+  static const Color slateDark = Color(0xFF0F172A);
+  static const Color slateCard = Color(0xFF161E2E);
   static const Color slateLight = Color(0xFFF1F5F9);
-  static const Color slateBorder = Color(0xFFCBD5E1);
+  static const Color slateBorder = Color(0xFFE2E8F0);
 
   // Status Colors
-  static const Color statusPassed = Color(0xFF2E7D32);
-  static const Color statusPending = Color(0xFFED6C02);
-  static const Color statusFlagged = Color(0xFFD32F2F);
-  static const Color statusActive = Color(0xFF1976D2);
+  static const Color statusPassed = Color(0xFF0D9488);
+  static const Color statusPending = Color(0xFFD97706);
+  static const Color statusFlagged = Color(0xFFDC2626);
+  static const Color statusActive = Color(0xFF0D9488);
 
-  // Currency Formatter
+  // Currency & Date Formatters
   static final NumberFormat _currencyFormatter =
       NumberFormat.currency(symbol: 'Le ', decimalDigits: 2);
   static final NumberFormat _integerFormatter = NumberFormat('#,##0');
@@ -40,27 +43,37 @@ class AppTheme {
     return DateFormat('dd MMM yyyy').format(date);
   }
 
+  static ActionIconThemeData get _svgActionIcons {
+    return ActionIconThemeData(
+      backButtonIconBuilder: (context) => const AppSvg(AppSvgIcon.arrowLeft, size: 20),
+      closeButtonIconBuilder: (context) => const AppSvg(AppSvgIcon.close, size: 20),
+      drawerButtonIconBuilder: (context) => const AppSvg(AppSvgIcon.menu, size: 20),
+      endDrawerButtonIconBuilder: (context) => const AppSvg(AppSvgIcon.menu, size: 20),
+    );
+  }
+
   // Light Theme
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      colorScheme: ColorScheme.light(
+      actionIconTheme: _svgActionIcons,
+      colorScheme: const ColorScheme.light(
         primary: primaryGreen,
         onPrimary: Colors.white,
         secondary: accentBlue,
         onSecondary: Colors.white,
         tertiary: goldenAmber,
         surface: Colors.white,
-        onSurface: const Color(0xFF0F172A),
+        onSurface: Color(0xFF0F172A),
         surfaceContainerHighest: slateLight,
         error: statusFlagged,
       ),
       scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: Colors.white,
-        elevation: 1.5,
-        shadowColor: Colors.black.withOpacity(0.08),
+        elevation: 1,
+        shadowColor: const Color(0x120F172A),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -69,8 +82,28 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
         foregroundColor: Color(0xFF0F172A),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: primaryGreen.withValues(alpha: 0.14),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: primaryGreen,
+            );
+          }
+          return const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF64748B),
+          );
+        }),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -86,7 +119,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: primaryGreen, width: 2),
+          borderSide: const BorderSide(color: primaryGreen, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -97,11 +130,11 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryGreen,
           foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          elevation: 1,
+          elevation: 0,
           textStyle: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
@@ -116,32 +149,52 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      colorScheme: ColorScheme.dark(
-        primary: const Color(0xFF10B981),
+      actionIconTheme: _svgActionIcons,
+      colorScheme: const ColorScheme.dark(
+        primary: Color(0xFF14B8A6),
         onPrimary: Colors.black,
-        secondary: const Color(0xFF38BDF8),
+        secondary: Color(0xFF2DD4BF),
         onSecondary: Colors.black,
         tertiary: goldenAmber,
-        surface: const Color(0xFF1E293B),
-        onSurface: const Color(0xFFF8FAFC),
-        surfaceContainerHighest: const Color(0xFF334155),
-        error: const Color(0xFFF87171),
+        surface: Color(0xFF161E2E),
+        onSurface: Color(0xFFF8FAFC),
+        surfaceContainerHighest: Color(0xFF273244),
+        error: Color(0xFFF87171),
       ),
-      scaffoldBackgroundColor: const Color(0xFF0F172A),
-      cardTheme: CardTheme(
-        color: const Color(0xFF1E293B),
-        elevation: 2,
-        shadowColor: Colors.black.withOpacity(0.3),
+      scaffoldBackgroundColor: const Color(0xFF0B1120),
+      cardTheme: CardThemeData(
+        color: const Color(0xFF161E2E),
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF334155)),
+          side: const BorderSide(color: Color(0xFF273244)),
         ),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF1E293B),
+        backgroundColor: Color(0xFF161E2E),
         foregroundColor: Color(0xFFF8FAFC),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF161E2E),
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: const Color(0xFF14B8A6).withValues(alpha: 0.18),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF14B8A6),
+            );
+          }
+          return const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF94A3B8),
+          );
+        }),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -149,15 +202,15 @@ class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF334155)),
+          borderSide: const BorderSide(color: Color(0xFF273244)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF334155)),
+          borderSide: const BorderSide(color: Color(0xFF273244)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF10B981), width: 2),
+          borderSide: const BorderSide(color: Color(0xFF14B8A6), width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -166,13 +219,13 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF10B981),
+          backgroundColor: const Color(0xFF14B8A6),
           foregroundColor: Colors.black,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          elevation: 1,
+          elevation: 0,
           textStyle: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 100 100" fill="none">
+  <defs>
+    <linearGradient id="tfGrad" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F0FDFA"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="100" height="100" rx="24" fill="url(#tfGrad)"/>
+  <path d="M22 33C33 23 50 20 67 24" stroke="#0D9488" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M28 65L42 44H59L69 65" stroke="#0F766E" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M55 44L61 32H71" stroke="#0F766E" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M36 44H49" stroke="#0D9488" stroke-width="4.8" stroke-linecap="round"/>
+  <circle cx="28" cy="66" r="11" stroke="#0F766E" stroke-width="5.2"/>
+  <circle cx="72" cy="66" r="11" stroke="#0F766E" stroke-width="5.2"/>
+  <circle cx="28" cy="66" r="3" fill="#0D9488"/>
+  <circle cx="72" cy="66" r="3" fill="#0D9488"/>
+</svg>

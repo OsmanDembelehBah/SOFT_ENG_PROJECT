@@ -1,11 +1,11 @@
 {
-    "name": "transit_flow_project",
-    "short_name": "transit_flow_project",
+    "name": "TransitFlow SL",
+    "short_name": "TransitFlow",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F766E",
+    "theme_color": "#0D9488",
+    "description": "TransitFlow SL — Commercial Motorcycle Union & Compliance Platform",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

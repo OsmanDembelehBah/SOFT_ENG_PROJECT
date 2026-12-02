@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
-import '../models/daily_log.dart';
-import '../models/rider.dart';
-import '../models/bike.dart';
+import '../controllers/auth_controller.dart';
 import '../controllers/union_controller.dart';
-import 'payment_receipt_screen.dart';
+import '../models/bike.dart';
+import '../models/rider.dart';
+import '../widgets/app_svg.dart';
 import 'payment_gateway_screen.dart';
+import 'payment_receipt_screen.dart';
 
-/// Screen 8: Rider Personal Payment Ledger Screen
-/// Filterable, searchable chronological list of all immutable transactions for the rider's motorcycle.
+/// Personal Payment Ledger Screen
 class RiderLedgerScreen extends StatefulWidget {
   final Rider? rider;
   final Bike? bike;
@@ -26,51 +26,51 @@ class _RiderLedgerScreenState extends State<RiderLedgerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final union = context.watch<UnionController>();
+    final auth = context.watch<AuthController>();
 
+    final effectiveRider = widget.rider ?? auth.currentRider;
     final targetBike = widget.bike ??
-        (widget.rider != null
+        (widget.rider == null ? auth.currentBike : null) ??
+        (effectiveRider != null && union.bikes.isNotEmpty
             ? union.bikes.firstWhere(
-                (b) => b.riderId == widget.rider!.id,
+                (b) => b.riderId == effectiveRider.id,
                 orElse: () => union.bikes.first,
               )
             : (union.bikes.isNotEmpty ? union.bikes.first : null));
 
-    final targetRider = widget.rider ??
-        (targetBike != null
+    final targetRider = effectiveRider ??
+        (targetBike != null && union.riders.isNotEmpty
             ? union.riders.firstWhere(
                 (r) => r.id == targetBike.riderId,
                 orElse: () => union.riders.first,
               )
             : null);
 
-    // Get logs for this bike
     final allBikeLogs = targetBike != null
         ? union.dailyLogs.where((l) => l.bikeId == targetBike.id).toList()
         : union.dailyLogs;
 
-    // Filter by fee and query
     final filteredLogs = allBikeLogs.where((l) {
       final matchesFee = _selectedFeeFilter == 'ALL' || l.feeTypeCode == _selectedFeeFilter;
       final matchesQuery = _searchQuery.isEmpty ||
           l.logCode.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           (l.feeTypeName?.toLowerCase().contains(_searchQuery.toLowerCase()) ?? false) ||
-          (l.paymentMethod?.toLowerCase().contains(_searchQuery.toLowerCase()) ?? false);
+          l.paymentMethod.toLowerCase().contains(_searchQuery.toLowerCase());
       return matchesFee && matchesQuery;
     }).toList();
 
     final totalPaid = allBikeLogs.fold(0.0, (sum, l) => sum + l.amount);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: Text('${targetBike?.plateNumber ?? "Okada"} Payment Ledger'),
+        title: Text('${targetBike?.plateNumber ?? "Bike"} Ledger'),
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_card_rounded),
+            icon: const AppSvg(AppSvgIcon.plusCircle, size: 20, color: AppTheme.primaryGreen),
             tooltip: 'Make Payment',
             onPressed: () {
               Navigator.push(
@@ -88,21 +88,14 @@ class _RiderLedgerScreenState extends State<RiderLedgerScreen> {
       ),
       body: Column(
         children: [
-          // Total Dues KPI Header
           Container(
             padding: const EdgeInsets.all(16),
             margin: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                    : [Colors.white, const Color(0xFFF1F5F9)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: isDark ? const Color(0xFF161E2E) : Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color: isDark ? const Color(0xFF273244) : const Color(0xFFE2E8F0),
               ),
             ),
             child: Row(
@@ -112,7 +105,7 @@ class _RiderLedgerScreenState extends State<RiderLedgerScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Cumulative Dues Paid',
+                      'Total Dues Paid',
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -123,16 +116,16 @@ class _RiderLedgerScreenState extends State<RiderLedgerScreen> {
                       AppTheme.formatLeones(totalPaid),
                       style: const TextStyle(
                         fontSize: 22,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         color: AppTheme.primaryGreen,
                       ),
                     ),
                   ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryGreen.withOpacity(0.12),
+                    color: AppTheme.primaryGreen.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Column(
@@ -141,13 +134,13 @@ class _RiderLedgerScreenState extends State<RiderLedgerScreen> {
                         '${allBikeLogs.length}',
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                           color: AppTheme.primaryGreen,
                         ),
                       ),
                       const Text(
-                        'Transactions',
-                        style: TextStyle(fontSize: 10, color: AppTheme.primaryGreen),
+                        'Payments',
+                        style: TextStyle(fontSize: 10.5, color: AppTheme.primaryGreen),
                       ),
                     ],
                   ),
@@ -156,24 +149,23 @@ class _RiderLedgerScreenState extends State<RiderLedgerScreen> {
             ),
           ),
 
-          // Search & Filter Row
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: TextField(
               decoration: const InputDecoration(
-                hintText: 'Search by Log Code or Fee Type...',
-                prefixIcon: Icon(Icons.search_rounded),
+                hintText: 'Search by log code or fee type...',
+                prefixIcon: Padding(
+                  padding: EdgeInsets.all(13),
+                  child: AppSvg(AppSvgIcon.search, size: 18),
+                ),
                 contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
-              onChanged: (val) {
-                setState(() => _searchQuery = val.trim());
-              },
+              onChanged: (val) => setState(() => _searchQuery = val.trim()),
             ),
           ),
 
           const SizedBox(height: 10),
 
-          // Fee Filter Chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -194,54 +186,51 @@ class _RiderLedgerScreenState extends State<RiderLedgerScreen> {
 
           const SizedBox(height: 12),
 
-          // Ledger List
           Expanded(
             child: filteredLogs.isEmpty
                 ? const Center(
                     child: Text(
-                      'No matching transaction records in ledger.',
-                      style: TextStyle(color: Colors.grey),
+                      'No payment records found.',
+                      style: TextStyle(color: Color(0xFF64748B)),
                     ),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     itemCount: filteredLogs.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, idx) {
                       final log = filteredLogs[idx];
                       return Card(
-                        elevation: 0.5,
-                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
+                        color: isDark ? const Color(0xFF161E2E) : Colors.white,
                         child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                           leading: Container(
-                            padding: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.all(9),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryGreen.withOpacity(0.12),
+                              color: AppTheme.primaryGreen.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.receipt_rounded, color: AppTheme.primaryGreen, size: 22),
+                            child: const AppSvg(
+                              AppSvgIcon.receipt,
+                              color: AppTheme.primaryGreen,
+                              size: 19,
+                            ),
                           ),
                           title: Text(
                             log.feeTypeName ?? 'Union Fee',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                           ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${log.logCode} • ${log.paymentMethod ?? "CASH"}',
-                                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                '${log.logCode} • ${log.paymentMethod}',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                               ),
                               Text(
                                 AppTheme.formatDate(log.paidAt),
-                                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
                               ),
                             ],
                           ),
@@ -252,15 +241,15 @@ class _RiderLedgerScreenState extends State<RiderLedgerScreen> {
                               Text(
                                 AppTheme.formatLeones(log.amount),
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
                                   color: AppTheme.primaryGreen,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               const Text(
-                                'Receipt →',
-                                style: TextStyle(fontSize: 10, color: AppTheme.accentBlue),
+                                'Receipt',
+                                style: TextStyle(fontSize: 10.5, color: AppTheme.accentBlue),
                               ),
                             ],
                           ),
@@ -295,16 +284,14 @@ class _RiderLedgerScreenState extends State<RiderLedgerScreen> {
       label: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          fontSize: 11.5,
+          fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
           color: isSelected ? Colors.white : null,
         ),
       ),
       selected: isSelected,
       selectedColor: AppTheme.primaryGreen,
-      onSelected: (_) {
-        setState(() => _selectedFeeFilter = code);
-      },
+      onSelected: (_) => setState(() => _selectedFeeFilter = code),
     );
   }
 }

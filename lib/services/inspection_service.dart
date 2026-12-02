@@ -1,8 +1,10 @@
 import '../models/safety_inspection.dart';
 import '../database/local_database.dart';
+import 'supabase_service.dart';
 
 class InspectionService {
   final LocalDatabase _db = LocalDatabase();
+  final SupabaseService _supabaseService = SupabaseService();
 
   List<SafetyInspection> getAllInspections() =>
       List.unmodifiable(_db.safetyInspections);
@@ -22,7 +24,7 @@ class InspectionService {
     String? inspectorProfileId,
     String? inspectorName,
   }) {
-    return _db.recordSafetyInspection(
+    final result = _db.recordSafetyInspection(
       bikeId: bikeId,
       brakesOk: brakesOk,
       lightsOk: lightsOk,
@@ -33,5 +35,7 @@ class InspectionService {
       inspectorProfileId: inspectorProfileId,
       inspectorName: inspectorName,
     );
+    _supabaseService.syncSafetyInspection(result);
+    return result;
   }
 }

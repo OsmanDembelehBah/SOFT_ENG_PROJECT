@@ -5,11 +5,10 @@ import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/union_controller.dart';
 import '../models/compliance_dispute.dart';
+import '../widgets/app_svg.dart';
 import '../widgets/status_pill.dart';
 
-/// Screen 10: Compliance & Levy Disputes Screen
-/// Allows commercial riders to appeal wrongful fines, duplicate daily levies,
-/// or safety flags. Provides union executives and station marshals with ticket resolution tools.
+/// Compliance & Levy Disputes Screen
 class DisputesScreen extends StatefulWidget {
   final String? defaultRiderId;
   final String? defaultBikeId;
@@ -30,14 +29,14 @@ class _DisputesScreenState extends State<DisputesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final union = context.watch<UnionController>();
     final auth = context.watch<AuthController>();
 
     final allDisputes = union.disputes;
     final filteredDisputes = allDisputes.where((d) {
-      final matchesStatus = _selectedStatusFilter == 'ALL' || d.status.toUpperCase() == _selectedStatusFilter;
+      final matchesStatus =
+          _selectedStatusFilter == 'ALL' || d.status.toUpperCase() == _selectedStatusFilter;
       final matchesQuery = _searchQuery.isEmpty ||
           d.ticketCode.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           d.subject.toLowerCase().contains(_searchQuery.toLowerCase()) ||
@@ -47,32 +46,34 @@ class _DisputesScreenState extends State<DisputesScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('Disputes & Appeals'),
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_circle_outline_rounded),
+            icon: const AppSvg(AppSvgIcon.plusCircle, size: 20, color: AppTheme.primaryGreen),
             tooltip: 'File Appeal',
             onPressed: () => _showNewDisputeSheet(context, union, auth),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       body: Column(
         children: [
-          // Search & Filter Header
           Container(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            color: isDark ? const Color(0xFF161E2E) : Colors.white,
             child: Column(
               children: [
                 TextField(
                   onChanged: (val) => setState(() => _searchQuery = val.trim()),
                   decoration: InputDecoration(
-                    hintText: 'Search by ticket ID, plate, or subject...',
-                    prefixIcon: const Icon(Icons.search, size: 20),
+                    hintText: 'Search ticket ID, plate, or subject...',
+                    prefixIcon: const Padding(
+                      padding: EdgeInsets.all(13),
+                      child: AppSvg(AppSvgIcon.search, size: 18),
+                    ),
                     isDense: true,
                     filled: true,
                     fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
@@ -87,13 +88,14 @@ class _DisputesScreenState extends State<DisputesScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _filterChip('ALL', 'All Tickets (${allDisputes.length})'),
+                      _filterChip('ALL', 'All (${allDisputes.length})'),
                       const SizedBox(width: 8),
                       _filterChip('OPEN', 'Open (${allDisputes.where((d) => d.isOpen).length})'),
                       const SizedBox(width: 8),
                       _filterChip('IN_REVIEW', 'In Review'),
                       const SizedBox(width: 8),
-                      _filterChip('RESOLVED', 'Resolved (${allDisputes.where((d) => d.isResolved).length})'),
+                      _filterChip(
+                          'RESOLVED', 'Resolved (${allDisputes.where((d) => d.isResolved).length})'),
                       const SizedBox(width: 8),
                       _filterChip('REJECTED', 'Rejected'),
                     ],
@@ -103,41 +105,27 @@ class _DisputesScreenState extends State<DisputesScreen> {
             ),
           ),
 
-          // Disputes List
           Expanded(
             child: filteredDisputes.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.verified_user_outlined,
-                          size: 64,
+                        AppSvg(
+                          AppSvgIcon.shieldCheck,
+                          size: 48,
                           color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          'No disputes found',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
                         const Text(
-                          'All rider transactions and inspections are in full compliance.',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          'No disputes found',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
                           onPressed: () => _showNewDisputeSheet(context, union, auth),
-                          icon: const Icon(Icons.add, size: 16),
-                          label: const Text('File New Appeal'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primaryGreen,
-                            foregroundColor: Colors.white,
-                          ),
+                          icon: const AppSvg(AppSvgIcon.plus, size: 16, color: Colors.white),
+                          label: const Text('File Appeal'),
                         ),
                       ],
                     ),
@@ -145,20 +133,23 @@ class _DisputesScreenState extends State<DisputesScreen> {
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     itemCount: filteredDisputes.length,
-                    itemBuilder: (context, index) {
-                      final dispute = filteredDisputes[index];
-                      return _buildDisputeCard(context, dispute, union, auth, isDark);
-                    },
+                    itemBuilder: (context, index) => _buildDisputeCard(
+                      context,
+                      filteredDisputes[index],
+                      union,
+                      auth,
+                      isDark,
+                    ),
                   ),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showNewDisputeSheet(context, union, auth),
-        backgroundColor: AppTheme.goldenAmber,
-        foregroundColor: Colors.black87,
-        icon: const Icon(Icons.add),
-        label: const Text('File Dispute', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: AppTheme.primaryGreen,
+        foregroundColor: Colors.white,
+        icon: const AppSvg(AppSvgIcon.plus, size: 18, color: Colors.white),
+        label: const Text('File Dispute', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -175,7 +166,7 @@ class _DisputesScreenState extends State<DisputesScreen> {
       labelStyle: TextStyle(
         color: isSelected ? Colors.white : null,
         fontSize: 12,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
       ),
     );
   }
@@ -191,16 +182,7 @@ class _DisputesScreenState extends State<DisputesScreen> {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      elevation: 1,
-      color: isDark ? const Color(0xFF1E293B) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: dispute.isOpen
-              ? AppTheme.goldenAmber.withOpacity(0.4)
-              : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-        ),
-      ),
+      color: isDark ? const Color(0xFF161E2E) : Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -214,14 +196,14 @@ class _DisputesScreenState extends State<DisputesScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryGreen.withOpacity(0.12),
+                        color: AppTheme.primaryGreen.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         dispute.ticketCode,
                         style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
                           color: AppTheme.primaryGreen,
                         ),
                       ),
@@ -238,7 +220,7 @@ class _DisputesScreenState extends State<DisputesScreen> {
                           dispute.plateNumber!,
                           style: const TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
                         ),
@@ -251,10 +233,7 @@ class _DisputesScreenState extends State<DisputesScreen> {
             const SizedBox(height: 12),
             Text(
               dispute.subject,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
@@ -269,32 +248,29 @@ class _DisputesScreenState extends State<DisputesScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryGreen.withOpacity(0.08),
+                  color: AppTheme.primaryGreen.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.primaryGreen.withOpacity(0.2)),
+                  border: Border.all(color: AppTheme.primaryGreen.withValues(alpha: 0.2)),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.check_circle, size: 16, color: AppTheme.primaryGreen),
+                    const AppSvg(AppSvgIcon.checkCircle, size: 16, color: AppTheme.primaryGreen),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Union Executive Resolution:',
+                            'Resolution:',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.primaryGreen,
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            dispute.resolutionNotes!,
-                            style: const TextStyle(fontSize: 12),
-                          ),
+                          Text(dispute.resolutionNotes!, style: const TextStyle(fontSize: 12)),
                         ],
                       ),
                     ),
@@ -303,22 +279,19 @@ class _DisputesScreenState extends State<DisputesScreen> {
               ),
             ],
             const SizedBox(height: 12),
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+            Divider(height: 1, color: isDark ? const Color(0xFF273244) : const Color(0xFFF1F5F9)),
             const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Filed by: ${dispute.riderName ?? "Okada Rider"} • ${dateFormat.format(dispute.createdAt)}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
+                  '${dispute.riderName ?? "Rider"} • ${dateFormat.format(dispute.createdAt)}',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                 ),
                 if ((auth.isAdmin || auth.isExecutive) && dispute.isOpen)
                   TextButton.icon(
                     onPressed: () => _showResolveDisputeDialog(context, dispute, union),
-                    icon: const Icon(Icons.gavel_rounded, size: 16),
+                    icon: const AppSvg(AppSvgIcon.gavel, size: 15, color: AppTheme.goldenAmber),
                     label: const Text('Resolve'),
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.goldenAmber,
@@ -336,7 +309,8 @@ class _DisputesScreenState extends State<DisputesScreen> {
   void _showNewDisputeSheet(BuildContext context, UnionController union, AuthController auth) {
     final subjectCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    String? selectedRiderId = widget.defaultRiderId ?? auth.currentRider?.id ?? union.riders.first.id;
+    String? selectedRiderId =
+        widget.defaultRiderId ?? auth.currentRider?.id ?? union.riders.first.id;
     String? selectedBikeId = widget.defaultBikeId ?? auth.currentBike?.id ?? union.bikes.first.id;
 
     showModalBottomSheet(
@@ -350,7 +324,7 @@ class _DisputesScreenState extends State<DisputesScreen> {
             return Container(
               padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                color: isDark ? const Color(0xFF161E2E) : Colors.white,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: SingleChildScrollView(
@@ -362,29 +336,25 @@ class _DisputesScreenState extends State<DisputesScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'File Union Dispute or Appeal',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          'File Dispute or Appeal',
+                          style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w700),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close),
+                          icon: const AppSvg(AppSvgIcon.close, size: 20),
                           onPressed: () => Navigator.pop(ctx),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    // Rider Selector
                     DropdownButtonFormField<String>(
-                      value: selectedRiderId,
-                      decoration: const InputDecoration(
-                        labelText: 'Select Rider',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: union.riders.map((r) {
-                        return DropdownMenuItem(
-                          value: r.id,
-                          child: Text('${r.fullName} (${r.riderCode})'),
-                        );
-                      }).toList(),
+                      initialValue: selectedRiderId,
+                      decoration: const InputDecoration(labelText: 'Rider'),
+                      items: union.riders
+                          .map((r) => DropdownMenuItem(
+                                value: r.id,
+                                child: Text('${r.fullName} (${r.riderCode})'),
+                              ))
+                          .toList(),
                       onChanged: (val) {
                         setSheetState(() {
                           selectedRiderId = val;
@@ -397,28 +367,23 @@ class _DisputesScreenState extends State<DisputesScreen> {
                       },
                     ),
                     const SizedBox(height: 12),
-                    // Bike Selector
                     DropdownButtonFormField<String>(
-                      value: selectedBikeId,
-                      decoration: const InputDecoration(
-                        labelText: 'Select Motorcycle Plate',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: union.bikes.map((b) {
-                        return DropdownMenuItem(
-                          value: b.id,
-                          child: Text('${b.plateNumber} • ${b.model}'),
-                        );
-                      }).toList(),
+                      initialValue: selectedBikeId,
+                      decoration: const InputDecoration(labelText: 'Motorcycle Plate'),
+                      items: union.bikes
+                          .map((b) => DropdownMenuItem(
+                                value: b.id,
+                                child: Text('${b.plateNumber} • ${b.model}'),
+                              ))
+                          .toList(),
                       onChanged: (val) => setSheetState(() => selectedBikeId = val),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: subjectCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Dispute Subject',
-                        hintText: 'e.g., Duplicate daily levy collected at Lumley',
-                        border: OutlineInputBorder(),
+                        labelText: 'Subject',
+                        hintText: 'e.g. Duplicate daily levy collected',
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -426,9 +391,8 @@ class _DisputesScreenState extends State<DisputesScreen> {
                       controller: descCtrl,
                       maxLines: 4,
                       decoration: const InputDecoration(
-                        labelText: 'Detailed Explanation',
-                        hintText: 'Provide full details, station marshal name, and receipts...',
-                        border: OutlineInputBorder(),
+                        labelText: 'Details',
+                        hintText: 'Describe what happened and attach any receipt code...',
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -436,7 +400,7 @@ class _DisputesScreenState extends State<DisputesScreen> {
                       onPressed: () {
                         if (subjectCtrl.text.trim().isEmpty || descCtrl.text.trim().isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Please fill in subject and description.')),
+                            const SnackBar(content: Text('Please enter subject and details.')),
                           );
                           return;
                         }
@@ -449,18 +413,12 @@ class _DisputesScreenState extends State<DisputesScreen> {
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Dispute filed successfully. Assigned ticket tracking number.'),
+                            content: Text('Appeal submitted.'),
                             backgroundColor: AppTheme.primaryGreen,
                           ),
                         );
                       },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryGreen,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Submit Formal Appeal', style: TextStyle(fontWeight: FontWeight.bold)),
+                      child: const Text('Submit Appeal'),
                     ),
                   ],
                 ),
@@ -472,7 +430,8 @@ class _DisputesScreenState extends State<DisputesScreen> {
     );
   }
 
-  void _showResolveDisputeDialog(BuildContext context, ComplianceDispute dispute, UnionController union) {
+  void _showResolveDisputeDialog(
+      BuildContext context, ComplianceDispute dispute, UnionController union) {
     final resolutionCtrl = TextEditingController();
     String selectedStatus = 'RESOLVED';
 
@@ -482,19 +441,19 @@ class _DisputesScreenState extends State<DisputesScreen> {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             return AlertDialog(
-              title: Text('Resolve Dispute ${dispute.ticketCode}'),
+              title: Text('Resolve ${dispute.ticketCode}'),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Subject: ${dispute.subject}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text(dispute.subject, style: const TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: selectedStatus,
-                      decoration: const InputDecoration(labelText: 'Resolution Outcome', border: OutlineInputBorder()),
+                      initialValue: selectedStatus,
+                      decoration: const InputDecoration(labelText: 'Outcome'),
                       items: const [
-                        DropdownMenuItem(value: 'RESOLVED', child: Text('RESOLVED - Grant Refund / Dismiss Fine')),
-                        DropdownMenuItem(value: 'REJECTED', child: Text('REJECTED - Uphold Union Fine')),
+                        DropdownMenuItem(value: 'RESOLVED', child: Text('RESOLVED - Approved')),
+                        DropdownMenuItem(value: 'REJECTED', child: Text('REJECTED - Upheld')),
                       ],
                       onChanged: (val) => setDialogState(() => selectedStatus = val!),
                     ),
@@ -503,27 +462,18 @@ class _DisputesScreenState extends State<DisputesScreen> {
                       controller: resolutionCtrl,
                       maxLines: 3,
                       decoration: const InputDecoration(
-                        labelText: 'Executive Resolution Notes',
-                        hintText: 'Enter formal ruling and station follow-up instructions...',
-                        border: OutlineInputBorder(),
+                        labelText: 'Resolution Notes',
+                        hintText: 'Enter decision notes...',
                       ),
                     ),
                   ],
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Cancel'),
-                ),
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () {
-                    if (resolutionCtrl.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please enter resolution notes.')),
-                      );
-                      return;
-                    }
+                    if (resolutionCtrl.text.trim().isEmpty) return;
                     union.resolveDispute(
                       disputeId: dispute.id,
                       status: selectedStatus,
@@ -532,16 +482,12 @@ class _DisputesScreenState extends State<DisputesScreen> {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Dispute ${dispute.ticketCode} has been marked $selectedStatus.'),
+                        content: Text('${dispute.ticketCode} marked $selectedStatus.'),
                         backgroundColor: AppTheme.primaryGreen,
                       ),
                     );
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryGreen,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Confirm Resolution'),
+                  child: const Text('Confirm'),
                 ),
               ],
             );

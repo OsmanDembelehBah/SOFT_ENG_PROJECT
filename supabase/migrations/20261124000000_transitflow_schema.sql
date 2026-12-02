@@ -1,8 +1,7 @@
 -- ============================================================================
--- TRANSITFLOW SL: Commercial Motorcycle Union Management & Financial Compliance System
--- Target: Urban Centres across Sierra Leone (Freetown, Lumley, Kissy, Wellington, etc.)
--- Alignment: UN SDG 11 (Target 11.2 - Sustainable Transport) & UN SDG 8 (Decent Work)
--- Stage 3 Supabase PostgreSQL Schema with 14 Interconnected Tables, RLS & RPC
+-- TRANSITFLOW SL: Commercial Motorcycle Union Management & Compliance System
+-- Target: Urban Centres across Sierra Leone (Freetown, Lumley, Kissy, Wellington)
+-- Supabase PostgreSQL Schema: 15 Tables, Triggers, RLS Policies & Payment RPC
 -- ============================================================================
 
 -- 1. Enable required extensions
@@ -11,10 +10,12 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- ============================================================================
 -- TABLE 1: profiles
--- User profiles linked to auth.users (Riders, Administrators, Safety Inspectors, Union Executives)
+-- User profiles (Riders, Administrators, Safety Inspectors, Union Executives)
+-- Decoupled primary key with optional auth_user_id link to auth.users
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.profiles (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    auth_user_id UUID UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL,
     username TEXT UNIQUE NOT NULL,
     full_name TEXT NOT NULL,
     phone_number TEXT,
@@ -47,7 +48,28 @@ CREATE TABLE IF NOT EXISTS public.station_zones (
 CREATE INDEX IF NOT EXISTS idx_station_zones_code ON public.station_zones(zone_code);
 
 -- ============================================================================
--- TABLE 3: riders
+-- TABLE 3: bike_types
+-- Approved Commercial Motorcycle Types & Fleet Photo Catalog
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.bike_types (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug TEXT UNIQUE NOT NULL,
+    type_name TEXT NOT NULL,
+    make TEXT NOT NULL,
+    model TEXT NOT NULL,
+    engine_spec TEXT NOT NULL,
+    seat_capacity TEXT NOT NULL,
+    typical_color TEXT NOT NULL DEFAULT 'Red',
+    description TEXT,
+    image_url TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_bike_types_slug ON public.bike_types(slug);
+
+-- ============================================================================
+-- TABLE 4: riders
 -- Registered Okada Commercial Motorcycle Riders
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.riders (
@@ -58,6 +80,7 @@ CREATE TABLE IF NOT EXISTS public.riders (
     phone_number TEXT NOT NULL,
     license_number TEXT UNIQUE NOT NULL,
     zone_id UUID NOT NULL REFERENCES public.station_zones(id) ON DELETE RESTRICT,
+    avatar_url TEXT,
     emergency_contact_name TEXT,
     emergency_contact_phone TEXT,
     status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED', 'INACTIVE')),
@@ -69,7 +92,7 @@ CREATE INDEX IF NOT EXISTS idx_riders_license ON public.riders(license_number);
 CREATE INDEX IF NOT EXISTS idx_riders_zone_id ON public.riders(zone_id);
 
 -- ============================================================================
--- TABLE 4: bikes
+-- TABLE 5: bikes
 -- Commercial Motorcycles (Okadas) linked to Riders
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.bikes (
@@ -79,9 +102,11 @@ CREATE TABLE IF NOT EXISTS public.bikes (
     zone_id UUID REFERENCES public.station_zones(id) ON DELETE SET NULL,
     make TEXT NOT NULL DEFAULT 'Bajaj',
     model TEXT NOT NULL, -- e.g. 'Bajaj Boxer 150', 'TVS Star HLX'
+    bike_type TEXT NOT NULL DEFAULT 'Standard Commuter',
     color TEXT NOT NULL DEFAULT 'Red',
     manufacture_year INT NOT NULL DEFAULT 2023,
     chassis_number TEXT,
+    image_url TEXT,
     inspection_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (inspection_status IN ('PENDING', 'PASSED', 'FLAGGED')),
     is_inspected BOOLEAN NOT NULL DEFAULT FALSE,
     total_dues_paid NUMERIC(14,2) NOT NULL DEFAULT 0.00 CHECK (total_dues_paid >= 0),
@@ -92,6 +117,12 @@ CREATE TABLE IF NOT EXISTS public.bikes (
 CREATE INDEX IF NOT EXISTS idx_bikes_plate ON public.bikes(plate_number);
 CREATE INDEX IF NOT EXISTS idx_bikes_rider_id ON public.bikes(rider_id);
 CREATE INDEX IF NOT EXISTS idx_bikes_inspection ON public.bikes(inspection_status);
+
+-- Safe column upgrades if tables already existed from an earlier run
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS auth_user_id UUID UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL;
+ALTER TABLE public.riders ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE public.bikes ADD COLUMN IF NOT EXISTS bike_type TEXT NOT NULL DEFAULT 'Standard Commuter';
+ALTER TABLE public.bikes ADD COLUMN IF NOT EXISTS image_url TEXT;
 
 -- ============================================================================
 -- TABLE 5: fee_types
@@ -460,6 +491,7 @@ $$;
 -- ============================================================================
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.station_zones ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bike_types ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.riders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bikes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fee_types ENABLE ROW LEVEL SECURITY;
@@ -474,32 +506,65 @@ ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_trail_logs ENABLE ROW LEVEL SECURITY;
 
 -- Read policies (Allow public read for active union operations, lookup, and transparency)
+DROP POLICY IF EXISTS "Public read station zones" ON public.station_zones;
 CREATE POLICY "Public read station zones" ON public.station_zones FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public read bike types" ON public.bike_types;
+CREATE POLICY "Public read bike types" ON public.bike_types FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public read fee types" ON public.fee_types;
 CREATE POLICY "Public read fee types" ON public.fee_types FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public read announcements" ON public.union_announcements;
 CREATE POLICY "Public read announcements" ON public.union_announcements FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read profiles" ON public.profiles;
 CREATE POLICY "Read profiles" ON public.profiles FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read riders" ON public.riders;
 CREATE POLICY "Read riders" ON public.riders FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read bikes" ON public.bikes;
 CREATE POLICY "Read bikes" ON public.bikes FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read daily logs" ON public.daily_logs;
 CREATE POLICY "Read daily logs" ON public.daily_logs FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read receipts" ON public.payment_receipts;
 CREATE POLICY "Read receipts" ON public.payment_receipts FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read inspections" ON public.safety_inspections;
 CREATE POLICY "Read inspections" ON public.safety_inspections FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read permits" ON public.station_permits;
 CREATE POLICY "Read permits" ON public.station_permits FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read levy schedules" ON public.levy_schedules;
 CREATE POLICY "Read levy schedules" ON public.levy_schedules FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read disputes" ON public.compliance_disputes;
 CREATE POLICY "Read disputes" ON public.compliance_disputes FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read notifications" ON public.notifications;
 CREATE POLICY "Read notifications" ON public.notifications FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Read audit logs" ON public.audit_trail_logs;
 CREATE POLICY "Read audit logs" ON public.audit_trail_logs FOR SELECT USING (true);
 
--- Write policies (Authenticated users, admins, inspectors, and RPC operations)
+-- Write policies (Profiles, Riders, Bikes, Ledger, Inspections, Disputes, Notifications, Audit)
+DROP POLICY IF EXISTS "Insert profiles" ON public.profiles;
+CREATE POLICY "Insert profiles" ON public.profiles FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Update profiles" ON public.profiles;
+CREATE POLICY "Update profiles" ON public.profiles FOR UPDATE USING (true);
+DROP POLICY IF EXISTS "Insert daily logs" ON public.daily_logs;
 CREATE POLICY "Insert daily logs" ON public.daily_logs FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Insert payment receipts" ON public.payment_receipts;
 CREATE POLICY "Insert payment receipts" ON public.payment_receipts FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Update bikes" ON public.bikes;
 CREATE POLICY "Update bikes" ON public.bikes FOR UPDATE USING (true);
+DROP POLICY IF EXISTS "Insert riders" ON public.riders;
 CREATE POLICY "Insert riders" ON public.riders FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Update riders" ON public.riders;
 CREATE POLICY "Update riders" ON public.riders FOR UPDATE USING (true);
+DROP POLICY IF EXISTS "Insert bikes" ON public.bikes;
 CREATE POLICY "Insert bikes" ON public.bikes FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Insert inspections" ON public.safety_inspections;
 CREATE POLICY "Insert inspections" ON public.safety_inspections FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Update inspections" ON public.safety_inspections;
 CREATE POLICY "Update inspections" ON public.safety_inspections FOR UPDATE USING (true);
+DROP POLICY IF EXISTS "Insert disputes" ON public.compliance_disputes;
 CREATE POLICY "Insert disputes" ON public.compliance_disputes FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Update disputes" ON public.compliance_disputes;
 CREATE POLICY "Update disputes" ON public.compliance_disputes FOR UPDATE USING (true);
+DROP POLICY IF EXISTS "Insert notifications" ON public.notifications;
 CREATE POLICY "Insert notifications" ON public.notifications FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Update notifications" ON public.notifications;
 CREATE POLICY "Update notifications" ON public.notifications FOR UPDATE USING (true);
+DROP POLICY IF EXISTS "Insert audit logs" ON public.audit_trail_logs;
 CREATE POLICY "Insert audit logs" ON public.audit_trail_logs FOR INSERT WITH CHECK (true);

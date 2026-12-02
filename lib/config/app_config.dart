@@ -15,11 +15,11 @@ class AppConfig {
   // Supabase Configuration (Overridable via --dart-define or runtime settings)
   static const String defaultSupabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://xyzcompany.supabase.co',
+    defaultValue: 'https://lqzubphwiobeesgxoasc.supabase.co',
   );
   static const String defaultSupabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy_anon_key_for_offline_resilience',
+    defaultValue: 'sb_publishable_7Er0gRQ65kl2AV38TamK1g_mzSND42O',
   );
 
   // Runtime Supabase values (allow in-app live configuration from Settings screen)

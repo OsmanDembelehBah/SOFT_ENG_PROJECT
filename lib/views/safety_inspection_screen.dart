@@ -4,14 +4,12 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/union_controller.dart';
-import '../models/bike.dart';
 import '../models/safety_inspection.dart';
+import '../widgets/app_svg.dart';
 import '../widgets/status_pill.dart';
 import 'bike_detail_screen.dart';
 
-/// Screen 11: Safety Inspection & Vehicle Verification Screen
-/// Enables station safety marshals to conduct the 4-point roadworthiness inspection,
-/// toggle brake/light/tire/helmet criteria, issue 90-day certificates, or flag non-compliant bikes.
+/// Safety Inspection & Roadworthiness Check Screen
 class SafetyInspectionScreen extends StatefulWidget {
   final String? preselectedBikeId;
 
@@ -21,7 +19,8 @@ class SafetyInspectionScreen extends StatefulWidget {
   State<SafetyInspectionScreen> createState() => _SafetyInspectionScreenState();
 }
 
-class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with SingleTickerProviderStateMixin {
+class _SafetyInspectionScreenState extends State<SafetyInspectionScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   String? _selectedBikeId;
   bool _brakesOk = true;
@@ -47,18 +46,15 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
   }
 
   void _updateDecisionStatus() {
-    // If all pass, set to PASSED; if any fails, set to FLAGGED
-    if (_brakesOk && _lightsOk && _tiresOk && _helmetGearOk) {
-      setState(() => _decisionStatus = 'PASSED');
-    } else {
-      setState(() => _decisionStatus = 'FLAGGED');
-    }
+    setState(() {
+      _decisionStatus =
+          (_brakesOk && _lightsOk && _tiresOk && _helmetGearOk) ? 'PASSED' : 'FLAGGED';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final union = context.watch<UnionController>();
     final auth = context.watch<AuthController>();
 
@@ -79,9 +75,9 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
     }).toList();
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Safety & Roadworthiness'),
+        title: const Text('Safety Inspections'),
         centerTitle: true,
         bottom: TabBar(
           controller: _tabController,
@@ -89,233 +85,186 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
           labelColor: AppTheme.primaryGreen,
           unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
           tabs: const [
-            Tab(icon: Icon(Icons.fact_check_outlined), text: 'Conduct Check'),
-            Tab(icon: Icon(Icons.history_rounded), text: 'Safety Records'),
+            Tab(icon: AppSvg(AppSvgIcon.shieldCheck, size: 18), text: 'Conduct Check'),
+            Tab(icon: AppSvg(AppSvgIcon.clock, size: 18), text: 'History'),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
-          // TAB 1: Conduct Inspection
           SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Vehicle Selector Dropdown
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Select Commercial Motorcycle',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        value: _selectedBikeId,
-                        decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                Card(
+                  color: isDark ? const Color(0xFF161E2E) : Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Select Motorcycle',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                         ),
-                        items: allBikes.map((b) {
-                          return DropdownMenuItem(
-                            value: b.id,
-                            child: Text('${b.plateNumber} • ${b.model} (${b.riderName ?? "Unassigned"})'),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          setState(() {
-                            _selectedBikeId = val;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                'Current Status: ',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedBikeId,
+                          isExpanded: true,
+                          items: allBikes.map((b) {
+                            return DropdownMenuItem(
+                              value: b.id,
+                              child: Text(
+                                '${b.plateNumber} • ${b.model} (${b.riderName ?? "Unassigned"})',
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              StatusPill(status: currentBike.inspectionStatus),
-                            ],
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => BikeDetailScreen(bike: currentBike)),
-                              );
-                            },
-                            child: const Text('View Specs →', style: TextStyle(fontSize: 12)),
-                          ),
-                        ],
-                      ),
-                    ],
+                            );
+                          }).toList(),
+                          onChanged: (val) => setState(() => _selectedBikeId = val),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'Status: ',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
+                                  ),
+                                ),
+                                StatusPill(status: currentBike.inspectionStatus),
+                              ],
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => BikeDetailScreen(bike: currentBike),
+                                  ),
+                                );
+                              },
+                              child: const Text('Bike Details'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
 
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
 
-                // 4-Point Mandatory Inspection Checklist
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Mandatory 4-Point Checklist',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: AppTheme.accentBlue.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text(
-                              'SDG 11.2 Safety Target',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.accentBlue,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Check 1: Brakes
-                      _checklistSwitch(
-                        icon: Icons.speed_rounded,
-                        title: '1. Dual Braking System',
-                        subtitle: 'Front and rear brakes hold firm and respond immediately',
-                        value: _brakesOk,
-                        onChanged: (val) {
-                          setState(() {
+                Card(
+                  color: isDark ? const Color(0xFF161E2E) : Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '4-Point Safety Checklist',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 14),
+                        _checklistSwitch(
+                          icon: AppSvgIcon.gauge,
+                          title: '1. Dual Braking System',
+                          subtitle: 'Front and rear brakes hold firmly',
+                          value: _brakesOk,
+                          onChanged: (val) {
                             _brakesOk = val;
                             _updateDecisionStatus();
-                          });
-                        },
-                      ),
-                      const Divider(),
-
-                      // Check 2: Lights
-                      _checklistSwitch(
-                        icon: Icons.lightbulb_outline_rounded,
-                        title: '2. Headlights & Turn Signals',
-                        subtitle: 'Clear night beam, tail indicator, and functioning indicators',
-                        value: _lightsOk,
-                        onChanged: (val) {
-                          setState(() {
+                          },
+                        ),
+                        const Divider(),
+                        _checklistSwitch(
+                          icon: AppSvgIcon.lightbulb,
+                          title: '2. Headlights & Signals',
+                          subtitle: 'Headbeam, brake light, and indicators',
+                          value: _lightsOk,
+                          onChanged: (val) {
                             _lightsOk = val;
                             _updateDecisionStatus();
-                          });
-                        },
-                      ),
-                      const Divider(),
-
-                      // Check 3: Tires
-                      _checklistSwitch(
-                        icon: Icons.tire_repair_rounded,
-                        title: '3. Tyre Tread & Pressure',
-                        subtitle: 'Tread depth >= 2mm; no exposed wire cords or severe cracks',
-                        value: _tiresOk,
-                        onChanged: (val) {
-                          setState(() {
+                          },
+                        ),
+                        const Divider(),
+                        _checklistSwitch(
+                          icon: AppSvgIcon.tire,
+                          title: '3. Tyre Tread & Pressure',
+                          subtitle: 'Minimum 2mm tread depth without damage',
+                          value: _tiresOk,
+                          onChanged: (val) {
                             _tiresOk = val;
                             _updateDecisionStatus();
-                          });
-                        },
-                      ),
-                      const Divider(),
-
-                      // Check 4: Helmets
-                      _checklistSwitch(
-                        icon: Icons.sports_motorsports_rounded,
-                        title: '4. Dual Certified Helmets',
-                        subtitle: 'Certified helmets available for both rider and passenger',
-                        value: _helmetGearOk,
-                        onChanged: (val) {
-                          setState(() {
+                          },
+                        ),
+                        const Divider(),
+                        _checklistSwitch(
+                          icon: AppSvgIcon.helmet,
+                          title: '4. Dual Certified Helmets',
+                          subtitle: 'Rider and passenger helmets present',
+                          value: _helmetGearOk,
+                          onChanged: (val) {
                             _helmetGearOk = val;
                             _updateDecisionStatus();
-                          });
-                        },
-                      ),
-                    ],
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                Card(
+                  color: isDark ? const Color(0xFF161E2E) : Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Inspection Verdict',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            _verdictChip('PASSED', AppTheme.primaryGreen, AppSvgIcon.checkCircle),
+                            const SizedBox(width: 8),
+                            _verdictChip(
+                                'FLAGGED', AppTheme.statusFlagged, AppSvgIcon.alertTriangle),
+                            const SizedBox(width: 8),
+                            _verdictChip('PENDING', AppTheme.statusPending, AppSvgIcon.clock),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _remarksController,
+                          maxLines: 2,
+                          decoration: const InputDecoration(
+                            labelText: 'Inspector Notes',
+                            hintText: 'e.g. Rear tyre tread low, needs replacement',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
 
                 const SizedBox(height: 18),
 
-                // Decision & Remarks Card
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Inspection Verdict & Action',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          _verdictChip('PASSED', AppTheme.primaryGreen, Icons.check_circle),
-                          const SizedBox(width: 8),
-                          _verdictChip('FLAGGED', AppTheme.statusFlagged, Icons.warning_rounded),
-                          const SizedBox(width: 8),
-                          _verdictChip('PENDING', AppTheme.statusPending, Icons.hourglass_top),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _remarksController,
-                        maxLines: 2,
-                        decoration: InputDecoration(
-                          labelText: 'Inspector Remarks & Defect Notes',
-                          hintText: 'e.g., Rear tyre bald, replace before entering Wellington route.',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Submit Button
                 ElevatedButton.icon(
                   onPressed: () {
-                    final inspectorName = auth.currentProfile?.fullName ?? 'Safety Inspector Alpha';
+                    final inspectorName = auth.currentProfile?.fullName ?? 'Safety Inspector';
                     final inspectorId = auth.currentProfile?.id;
 
                     union.recordSafetyInspection(
@@ -325,16 +274,17 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
                       tiresOk: _tiresOk,
                       helmetGearOk: _helmetGearOk,
                       status: _decisionStatus,
-                      remarks: _remarksController.text.trim().isEmpty ? null : _remarksController.text.trim(),
+                      remarks: _remarksController.text.trim().isEmpty
+                          ? null
+                          : _remarksController.text.trim(),
                       inspectorProfileId: inspectorId,
                       inspectorName: inspectorName,
                     );
 
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                          'Inspection recorded for ${currentBike.plateNumber}: $_decisionStatus.',
-                        ),
+                        content:
+                            Text('Inspection saved for ${currentBike.plateNumber}: $_decisionStatus'),
                         backgroundColor: _decisionStatus == 'PASSED'
                             ? AppTheme.primaryGreen
                             : AppTheme.statusFlagged,
@@ -344,18 +294,15 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
                     _remarksController.clear();
                     _tabController.animateTo(1);
                   },
-                  icon: const Icon(Icons.verified, size: 20),
-                  label: Text(
-                    'Sign & Record Inspection for ${currentBike.plateNumber}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
+                  icon: const AppSvg(AppSvgIcon.checkCircle, size: 18, color: Colors.white),
+                  label: Text('Record Inspection (${currentBike.plateNumber})'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _decisionStatus == 'PASSED'
                         ? AppTheme.primaryGreen
-                        : (_decisionStatus == 'FLAGGED' ? AppTheme.statusFlagged : AppTheme.goldenAmber),
+                        : (_decisionStatus == 'FLAGGED'
+                            ? AppTheme.statusFlagged
+                            : AppTheme.goldenAmber),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -363,44 +310,42 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
             ),
           ),
 
-          // TAB 2: Historical Safety Records
           Column(
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                color: isDark ? const Color(0xFF161E2E) : Colors.white,
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _historyFilterChip('ALL', 'All Inspections (${allInspections.length})'),
+                      _historyFilterChip('ALL', 'All (${allInspections.length})'),
                       const SizedBox(width: 8),
-                      _historyFilterChip('PASSED', 'Passed (${allInspections.where((i) => i.isPassed).length})'),
+                      _historyFilterChip(
+                          'PASSED', 'Passed (${allInspections.where((i) => i.isPassed).length})'),
                       const SizedBox(width: 8),
-                      _historyFilterChip('FLAGGED', 'Flagged (${allInspections.where((i) => i.isFlagged).length})'),
+                      _historyFilterChip(
+                          'FLAGGED', 'Flagged (${allInspections.where((i) => i.isFlagged).length})'),
                       const SizedBox(width: 8),
-                      _historyFilterChip('PENDING', 'Pending (${allInspections.where((i) => i.isPending).length})'),
+                      _historyFilterChip(
+                          'PENDING', 'Pending (${allInspections.where((i) => i.isPending).length})'),
                     ],
                   ),
                 ),
               ),
               Expanded(
                 child: filteredInspections.isEmpty
-                    ? Center(
+                    ? const Center(
                         child: Text(
-                          'No inspection records found for selected filter.',
-                          style: TextStyle(
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          ),
+                          'No inspection records found.',
+                          style: TextStyle(color: Color(0xFF64748B)),
                         ),
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
                         itemCount: filteredInspections.length,
-                        itemBuilder: (context, index) {
-                          final insp = filteredInspections[index];
-                          return _inspectionRecordCard(insp, isDark);
-                        },
+                        itemBuilder: (context, index) =>
+                            _inspectionRecordCard(filteredInspections[index], isDark),
                       ),
               ),
             ],
@@ -411,7 +356,7 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
   }
 
   Widget _checklistSwitch({
-    required IconData icon,
+    required AppSvgIcon icon,
     required String title,
     required String subtitle,
     required bool value,
@@ -421,20 +366,20 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
         children: [
-          Icon(icon, color: value ? AppTheme.primaryGreen : AppTheme.statusFlagged, size: 22),
+          AppSvg(icon, color: value ? AppTheme.primaryGreen : AppTheme.statusFlagged, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
               ],
             ),
           ),
           Switch(
             value: value,
-            activeColor: AppTheme.primaryGreen,
+            activeTrackColor: AppTheme.primaryGreen,
             onChanged: onChanged,
           ),
         ],
@@ -442,7 +387,7 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
     );
   }
 
-  Widget _verdictChip(String status, Color color, IconData icon) {
+  Widget _verdictChip(String status, Color color, AppSvgIcon icon) {
     final isSelected = _decisionStatus == status;
     return Expanded(
       child: InkWell(
@@ -451,22 +396,22 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? color.withOpacity(0.18) : Colors.transparent,
+            color: isSelected ? color.withValues(alpha: 0.14) : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected ? color : Colors.grey.shade400,
-              width: isSelected ? 2 : 1,
+              width: isSelected ? 1.8 : 1,
             ),
           ),
           child: Column(
             children: [
-              Icon(icon, color: isSelected ? color : Colors.grey.shade600, size: 20),
+              AppSvg(icon, color: isSelected ? color : Colors.grey.shade600, size: 18),
               const SizedBox(height: 4),
               Text(
                 status,
                 style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
                   color: isSelected ? color : Colors.grey.shade600,
                 ),
               ),
@@ -489,7 +434,7 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
       labelStyle: TextStyle(
         color: isSelected ? Colors.white : null,
         fontSize: 12,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
       ),
     );
   }
@@ -498,16 +443,7 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
     final dateFormat = DateFormat('dd MMM yyyy • HH:mm');
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      elevation: 1,
-      color: isDark ? const Color(0xFF1E293B) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: insp.isPassed
-              ? AppTheme.primaryGreen.withOpacity(0.3)
-              : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-        ),
-      ),
+      color: isDark ? const Color(0xFF161E2E) : Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -528,15 +464,15 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
                         insp.plateNumber ?? 'BIKE',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11.5,
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Text(
                       insp.inspectionCode,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                     ),
                   ],
                 ),
@@ -558,29 +494,26 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
             if (insp.remarks != null && insp.remarks!.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
-                'Remarks: ${insp.remarks}',
-                style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+                insp.remarks!,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                ),
               ),
             ],
             const SizedBox(height: 10),
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+            Divider(height: 1, color: isDark ? const Color(0xFF273244) : const Color(0xFFF1F5F9)),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Inspector: ${insp.inspectorName ?? "Station Officer"}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
+                  insp.inspectorName ?? 'Station Officer',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                 ),
                 Text(
                   dateFormat.format(insp.inspectedAt),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -593,7 +526,11 @@ class _SafetyInspectionScreenState extends State<SafetyInspectionScreen> with Si
   Widget _miniCheck(String label, bool isOk) {
     return Row(
       children: [
-        Icon(isOk ? Icons.check_circle : Icons.cancel, size: 14, color: isOk ? AppTheme.primaryGreen : AppTheme.statusFlagged),
+        AppSvg(
+          isOk ? AppSvgIcon.checkCircle : AppSvgIcon.xCircle,
+          size: 13,
+          color: isOk ? AppTheme.primaryGreen : AppTheme.statusFlagged,
+        ),
         const SizedBox(width: 4),
         Text(label, style: const TextStyle(fontSize: 11)),
       ],

@@ -3,32 +3,34 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/union_controller.dart';
+import '../data/bike_catalog.dart';
 import '../models/daily_log.dart';
 import '../models/union_announcement.dart';
+import '../widgets/app_media.dart';
+import '../widgets/app_svg.dart';
 import '../widgets/status_pill.dart';
-import '../widgets/bike_rider_visual.dart';
+import 'bike_catalog_screen.dart';
+import 'bike_detail_screen.dart';
+import 'disputes_screen.dart';
 import 'payment_gateway_screen.dart';
 import 'payment_receipt_screen.dart';
 import 'rider_ledger_screen.dart';
-import 'bike_detail_screen.dart';
 import 'rider_profile_screen.dart';
-import 'disputes_screen.dart';
 
-/// Screen 4: Rider Home Dashboard
-/// Personal compliance status card, quick-pay shortcuts, recent ledger preview, and station alerts.
+/// Rider Home Dashboard: clean rider & motorcycle card with real photo,
+/// compliance summary, quick-pay actions, Motorcycle Types gallery, and recent payments.
 class RiderHomeDashboard extends StatelessWidget {
   const RiderHomeDashboard({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthController>();
     final union = context.watch<UnionController>();
 
     final currentRider = auth.currentRider ?? (union.riders.isNotEmpty ? union.riders.first : null);
     final currentBike = auth.currentBike ??
-        (currentRider != null
+        (currentRider != null && union.bikes.isNotEmpty
             ? union.bikes.firstWhere(
                 (b) => b.riderId == currentRider.id,
                 orElse: () => union.bikes.first,
@@ -41,344 +43,306 @@ class RiderHomeDashboard extends StatelessWidget {
 
     final announcements = union.announcements;
 
-    return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-      body: CustomScrollView(
-        slivers: [
-          // App Bar with Rider Info
-          SliverAppBar(
-            expandedHeight: 120,
-            floating: false,
-            pinned: true,
-            backgroundColor: isDark ? const Color(0xFF1E293B) : AppTheme.primaryGreen,
-            flexibleSpace: FlexibleSpaceBar(
-              titlePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              title: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: Colors.white24,
-                    child: Text(
-                      currentRider?.riderCode ?? 'R01',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          currentRider?.fullName ?? 'Commercial Rider',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          '${currentBike?.plateNumber ?? "BKE-101"} • ${currentRider?.zoneName ?? "Lumley Junction"}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.white70,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Assigned Motorcycle & Compliance Card with Real Photo
+          _buildBikeOverviewCard(
+            context: context,
+            rider: currentRider,
+            bike: currentBike,
+            isDark: isDark,
+          ),
+
+          const SizedBox(height: 22),
+
+          // 2. Direct Union Payments
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Direct Union Payments',
+                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700),
               ),
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.account_circle_outlined, color: Colors.white),
-                tooltip: 'My Profile',
+              TextButton.icon(
                 onPressed: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => RiderProfileScreen(rider: currentRider),
+                      builder: (_) => PaymentGatewayScreen(
+                        preselectedRiderId: currentRider?.id,
+                        preselectedBikeId: currentBike?.id,
+                      ),
                     ),
                   );
                 },
-              ),
-              IconButton(
-                icon: const Icon(Icons.notifications_none_rounded, color: Colors.white),
-                tooltip: 'Notifications',
-                onPressed: () => Navigator.pushNamed(context, '/notifications'),
+                icon: const AppSvg(
+                  AppSvgIcon.arrowRight,
+                  size: 15,
+                  color: AppTheme.primaryGreen,
+                ),
+                label: const Text('Pay Now'),
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          _buildQuickPayGrid(context, currentRider, currentBike, isDark),
 
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Personal Compliance Status Card
-                  _buildComplianceCard(context, currentRider, currentBike, isDark),
+          const SizedBox(height: 24),
 
-                  const SizedBox(height: 20),
-
-                  // 2. Direct Union Quick-Pay Shortcuts Header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Direct Union Payments',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PaymentGatewayScreen(
-                                preselectedRiderId: currentRider?.id,
-                                preselectedBikeId: currentBike?.id,
-                              ),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                        label: const Text('Open Gateway'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Quick Pay Grid
-                  _buildQuickPayGrid(context, currentRider, currentBike, isDark),
-
-                  const SizedBox(height: 22),
-
-                  // 3. Station Broadcast Alerts / SDG Announcement
-                  if (announcements.isNotEmpty) ...[
-                    _buildAnnouncementsCard(context, announcements.first, isDark),
-                    const SizedBox(height: 22),
-                  ],
-
-                  // 4. Recent Immutable Ledger Preview
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Recent Payments & Receipts',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => RiderLedgerScreen(
-                                rider: currentRider,
-                                bike: currentBike,
-                              ),
-                            ),
-                          );
-                        },
-                        child: const Text('View All Ledger →'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  if (bikeLogs.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'No payment transactions recorded yet for this motorcycle.',
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      ),
-                    )
-                  else
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: bikeLogs.length > 3 ? 3 : bikeLogs.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (context, idx) {
-                        final log = bikeLogs[idx];
-                        return _buildLogTile(context, log, isDark);
-                      },
-                    ),
-
-                  const SizedBox(height: 24),
-
-                  // 5. Quick Support & Appeal banner
-                  _buildSupportBanner(context, isDark, currentRider, currentBike),
-
-                  const SizedBox(height: 30),
-                ],
+          // 3. Motorcycle Types & Fleet Gallery (Real Bike Images & Types)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Motorcycle Types',
+                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700),
               ),
-            ),
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const BikeCatalogScreen()),
+                  );
+                },
+                child: const Text('View All (84)'),
+              ),
+            ],
           ),
+          const SizedBox(height: 8),
+          _buildBikeTypesSection(context, isDark),
+
+          const SizedBox(height: 24),
+
+          // 4. Union Notice (Single clean card)
+          if (announcements.isNotEmpty) ...[
+            _buildAnnouncementCard(announcements.first, isDark),
+            const SizedBox(height: 22),
+          ],
+
+          // 5. Recent Payments & Receipts
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Recent Payments',
+                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => RiderLedgerScreen(
+                        rider: currentRider,
+                        bike: currentBike,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Full Ledger'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          if (bikeLogs.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF161E2E) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF273244) : const Color(0xFFE2E8F0),
+                ),
+              ),
+              child: const Center(
+                child: Text(
+                  'No payments recorded for this motorcycle yet.',
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                ),
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: bikeLogs.length > 3 ? 3 : bikeLogs.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, idx) => _buildLogTile(context, bikeLogs[idx], isDark),
+            ),
+
+          const SizedBox(height: 20),
+
+          // 6. Appeal / Support Banner
+          _buildSupportBanner(context, isDark, currentRider, currentBike),
+
+          const SizedBox(height: 24),
         ],
       ),
     );
   }
 
-  Widget _buildComplianceCard(
-      BuildContext context, dynamic rider, dynamic bike, bool isDark) {
+  Widget _buildBikeOverviewCard({
+    required BuildContext context,
+    required dynamic rider,
+    required dynamic bike,
+    required bool isDark,
+  }) {
     final status = bike?.inspectionStatus ?? 'PENDING';
     final totalDues = bike?.totalDuesPaid ?? 0.0;
+    final String? bikeImg = bike?.resolvedImageUrl;
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-              : [Colors.white, const Color(0xFFF1F5F9)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(18),
+    return Card(
+      color: isDark ? const Color(0xFF161E2E) : Colors.white,
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Real bike photograph header
+          Stack(
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.verified_rounded, color: AppTheme.primaryGreen, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Motorcycle Compliance',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
-                    ),
-                  ),
-                ],
+              AppPhoto(
+                imageSource: bikeImg ?? BikeCatalog.heroRiderStreet,
+                height: 150,
+                width: double.infinity,
+                fit: BoxFit.cover,
               ),
-              StatusPill(status: status, isLarge: true),
-            ],
-          ),
-
-          const Divider(height: 24),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Total Dues Paid',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.1),
+                        Colors.black.withValues(alpha: 0.72),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    AppTheme.formatLeones(totalDues),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: AppTheme.primaryGreen,
-                    ),
-                  ),
-                ],
+                ),
               ),
-              OutlinedButton.icon(
-                onPressed: () {
-                  if (bike != null) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => BikeDetailScreen(bike: bike),
+              Positioned(
+                top: 12,
+                right: 12,
+                child: StatusPill(status: status),
+              ),
+              Positioned(
+                bottom: 12,
+                left: 14,
+                right: 14,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            bike != null ? '${bike.plateNumber} • ${bike.model}' : 'Okada Fleet',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${bike?.bikeType ?? "Standard Commuter"} • ${rider?.zoneName ?? "Lumley Junction"}',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              fontSize: 12,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.two_wheeler_rounded, size: 16),
-                label: const Text('Fleet Specs'),
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 12),
-
-          // Station & Licence Badges
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.accentBlue.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Total Dues Paid',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          AppTheme.formatLeones(totalDues),
+                          style: const TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.primaryGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        OutlinedButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => RiderProfileScreen(rider: rider),
+                              ),
+                            );
+                          },
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: const Text('Profile', style: TextStyle(fontSize: 12.5)),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () {
+                            if (bike != null) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => BikeDetailScreen(bike: bike),
+                                ),
+                              );
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(64, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: const Text('Bike Specs', style: TextStyle(fontSize: 12.5)),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                child: Text(
-                  'Zone: ${rider?.zoneName ?? "Lumley Junction"}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.accentBlue,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.goldenAmber.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'Licence: ${rider?.licenseNumber ?? "SL-LIC-9981"}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.goldenAmber,
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -393,7 +357,7 @@ class RiderHomeDashboard extends StatelessWidget {
         'amount': 25000.0,
         'amountStr': 'Le 25,000',
         'code': 'DAILY_LEVY',
-        'icon': Icons.today_rounded,
+        'icon': AppSvgIcon.calendar,
         'color': AppTheme.primaryGreen,
       },
       {
@@ -401,7 +365,7 @@ class RiderHomeDashboard extends StatelessWidget {
         'amount': 15000.0,
         'amountStr': 'Le 15,000',
         'code': 'SAFETY_FINE',
-        'icon': Icons.gavel_rounded,
+        'icon': AppSvgIcon.gavel,
         'color': AppTheme.statusPending,
       },
       {
@@ -409,16 +373,16 @@ class RiderHomeDashboard extends StatelessWidget {
         'amount': 100000.0,
         'amountStr': 'Le 100,000',
         'code': 'ANNUAL_PERMIT',
-        'icon': Icons.card_membership_rounded,
+        'icon': AppSvgIcon.badge,
         'color': AppTheme.accentBlue,
       },
       {
         'title': 'Custom Amount',
         'amount': 0.0,
-        'amountStr': 'Custom Le',
+        'amountStr': 'Enter Le',
         'code': 'CUSTOM_PAYMENT',
-        'icon': Icons.edit_note_rounded,
-        'color': const Color(0xFF9C27B0),
+        'icon': AppSvgIcon.creditCard,
+        'color': AppTheme.accentCyan,
       },
     ];
 
@@ -428,23 +392,17 @@ class RiderHomeDashboard extends StatelessWidget {
       itemCount: shortcuts.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 1.5,
+        childAspectRatio: 1.6,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
       ),
       itemBuilder: (context, idx) {
         final item = shortcuts[idx];
+        final color = item['color'] as Color;
         return Card(
-          elevation: 1,
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(
-              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-            ),
-          ),
+          color: isDark ? const Color(0xFF161E2E) : Colors.white,
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             onTap: () {
               Navigator.push(
                 context,
@@ -461,7 +419,7 @@ class RiderHomeDashboard extends StatelessWidget {
               );
             },
             child: Padding(
-              padding: const EdgeInsets.all(12.0),
+              padding: const EdgeInsets.all(13.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -470,18 +428,18 @@ class RiderHomeDashboard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(6),
+                        padding: const EdgeInsets.all(7),
                         decoration: BoxDecoration(
-                          color: (item['color'] as Color).withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(8),
+                          color: color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(9),
                         ),
-                        child: Icon(
-                          item['icon'] as IconData,
-                          size: 18,
-                          color: item['color'] as Color,
-                        ),
+                        child: AppSvg(item['icon'] as AppSvgIcon, size: 17, color: color),
                       ),
-                      const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Colors.grey),
+                      AppSvg(
+                        AppSvgIcon.chevronRight,
+                        size: 16,
+                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      ),
                     ],
                   ),
                   Column(
@@ -495,13 +453,13 @@ class RiderHomeDashboard extends StatelessWidget {
                           color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(
                         item['amountStr'] as String,
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: item['color'] as Color,
+                          fontWeight: FontWeight.w700,
+                          color: color,
                         ),
                       ),
                     ],
@@ -515,41 +473,143 @@ class RiderHomeDashboard extends StatelessWidget {
     );
   }
 
-  Widget _buildAnnouncementsCard(
-      BuildContext context, UnionAnnouncement announcement, bool isDark) {
+  Widget _buildBikeTypesSection(BuildContext context, bool isDark) {
+    return SizedBox(
+      height: 205,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: BikeCatalog.activeBikeTypes.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, idx) {
+          final spec = BikeCatalog.activeBikeTypes[idx];
+          return SizedBox(
+            width: 185,
+            child: Card(
+              color: isDark ? const Color(0xFF161E2E) : Colors.white,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => showBikeTypeDetailSheet(context, spec),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Stack(
+                      children: [
+                        AppPhoto(
+                          imageSource: spec.imageUrl,
+                          height: 112,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                        Positioned(
+                          bottom: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.65),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              spec.typeName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            spec.model,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            spec.engineSpec,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            spec.seatCapacity,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.primaryGreen,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildAnnouncementCard(UnionAnnouncement announcement, bool isDark) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: AppTheme.accentBlue.withOpacity(0.08),
+        color: isDark ? const Color(0xFF161E2E) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.accentBlue.withOpacity(0.3)),
+        border: Border.all(
+          color: isDark ? const Color(0xFF273244) : const Color(0xFFE2E8F0),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.campaign_rounded, color: AppTheme.accentBlue, size: 20),
+              const AppSvg(AppSvgIcon.megaphone, color: AppTheme.accentBlue, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   announcement.title,
                   style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.accentBlue,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppTheme.accentBlue,
+                  color: AppTheme.accentBlue.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   announcement.priority,
-                  style: const TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    color: AppTheme.accentBlue,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -558,9 +618,9 @@ class RiderHomeDashboard extends StatelessWidget {
           Text(
             announcement.message,
             style: TextStyle(
-              fontSize: 12,
-              height: 1.4,
-              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+              fontSize: 12.5,
+              height: 1.45,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
             ),
           ),
         ],
@@ -570,31 +630,24 @@ class RiderHomeDashboard extends StatelessWidget {
 
   Widget _buildLogTile(BuildContext context, DailyLog log, bool isDark) {
     return Card(
-      elevation: 0.5,
-      color: isDark ? const Color(0xFF1E293B) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-        ),
-      ),
+      color: isDark ? const Color(0xFF161E2E) : Colors.white,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
-            color: AppTheme.primaryGreen.withOpacity(0.12),
+            color: AppTheme.primaryGreen.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(Icons.receipt_rounded, color: AppTheme.primaryGreen, size: 20),
+          child: const AppSvg(AppSvgIcon.receipt, color: AppTheme.primaryGreen, size: 18),
         ),
         title: Text(
           log.feeTypeName ?? 'Union Levy',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
         ),
         subtitle: Text(
           '${log.logCode} • ${AppTheme.formatDate(log.paidAt)}',
-          style: const TextStyle(fontSize: 11, color: Colors.grey),
+          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
         ),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -603,15 +656,15 @@ class RiderHomeDashboard extends StatelessWidget {
             Text(
               AppTheme.formatLeones(log.amount),
               style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
                 color: AppTheme.primaryGreen,
               ),
             ),
             const SizedBox(height: 2),
             const Text(
-              'Digital Receipt →',
-              style: TextStyle(fontSize: 10, color: AppTheme.accentBlue),
+              'Receipt',
+              style: TextStyle(fontSize: 10.5, color: AppTheme.accentBlue),
             ),
           ],
         ),
@@ -635,12 +688,12 @@ class RiderHomeDashboard extends StatelessWidget {
   Widget _buildSupportBanner(
       BuildContext context, bool isDark, dynamic rider, dynamic bike) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+        color: isDark ? const Color(0xFF161E2E) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          color: isDark ? const Color(0xFF273244) : const Color(0xFFE2E8F0),
         ),
       ),
       child: Row(
@@ -648,25 +701,25 @@ class RiderHomeDashboard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppTheme.goldenAmber.withOpacity(0.15),
+              color: AppTheme.goldenAmber.withValues(alpha: 0.14),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.help_outline_rounded, color: AppTheme.goldenAmber),
+            child: const AppSvg(AppSvgIcon.info, color: AppTheme.goldenAmber, size: 18),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Have an Inspection or Fine Dispute?',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  'Fine or Inspection Appeal?',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Submit an official appeal to the union executive committee.',
+                  'Submit an appeal to your station committee.',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 11.5,
                     color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                   ),
                 ),
@@ -687,11 +740,12 @@ class RiderHomeDashboard extends StatelessWidget {
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.goldenAmber,
-              foregroundColor: Colors.black87,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(64, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
-            child: const Text('Appeal', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            child: const Text('Appeal', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
           ),
         ],
       ),

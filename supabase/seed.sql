@@ -1,6 +1,6 @@
 -- ============================================================================
 -- TRANSITFLOW SL: Seed Data for Supabase PostgreSQL
--- Realistic Freetown Okada Union Initial State aligned with Stage 1 Report
+-- Realistic Freetown Okada Union Initial State with Real Unsplash Photography
 -- ============================================================================
 
 -- 1. SEED STATION ZONES
@@ -14,7 +14,18 @@ VALUES
     ('11111111-1111-1111-1111-111111111006', 'CTR-06', 'Central Station', 'Western Area Urban', 'Freetown', 'Morlai Koroma', '+232 30 667788', true)
 ON CONFLICT (zone_code) DO NOTHING;
 
--- 2. SEED FEE TYPES (Tariff Rates in Sierra Leonean Leones)
+-- 2. SEED MOTORCYCLE TYPES CATALOG
+INSERT INTO public.bike_types (slug, type_name, make, model, engine_spec, seat_capacity, typical_color, description, image_url)
+VALUES
+    ('standard-commuter', 'Standard Commuter', 'Bajaj', 'Bajaj Boxer 150', '144.8cc • 4-Speed', 'Rider + 1 Passenger', 'Red', 'Heavy-duty commuter frame built for Freetown hills, rough feeder roads, and daily passenger runs.', 'https://images.unsplash.com/photo-1710071334256-5c0bc0575b35?auto=format&fit=crop&w=1000&q=80'),
+    ('heavy-duty-taxi', 'Heavy-Duty Taxi', 'TVS', 'TVS Star HLX', '124.5cc • Dual Shock', 'Rider + 1 Passenger', 'Blue', 'Reinforced suspension and extended padded saddle suited for high-frequency central terminal routes.', 'https://images.unsplash.com/photo-1594333039869-a430070803d8?auto=format&fit=crop&w=1000&q=80'),
+    ('urban-street', 'Urban Street', 'TVS', 'TVS Star', '109.7cc • Fuel Saver', 'Rider + 1 Passenger', 'Black', 'Lightweight nimble commuter designed for congested downtown corridors and low fuel consumption.', 'https://images.unsplash.com/photo-1723507297977-423316adff87?auto=format&fit=crop&w=1000&q=80'),
+    ('utility-cargo', 'Utility & Cargo', 'Haojue', 'Haojue 125', '124cc • Rear Rack', 'Rider + Cargo / 1 Pax', 'Silver', 'Balanced chassis with durable rear carrier mount for market goods and cross-station transit.', 'https://images.unsplash.com/photo-1588627541420-fce3f661b779?auto=format&fit=crop&w=1000&q=80'),
+    ('light-step-through', 'Light Step-Through', 'TVS', 'TVS XL 100', '99.7cc • Automatic', 'Rider + Parcel Deck', 'White', 'Easy step-through utility moped ideal for short urban hops and express parcel delivery.', 'https://images.unsplash.com/photo-1617347454431-f49d7ff5c3b1?auto=format&fit=crop&w=1000&q=80'),
+    ('long-range-touring', 'Long-Range Touring', 'Honda', 'Honda Ace 125', '125cc • Long Wheelbase', 'Rider + 1 Passenger', 'Red', 'Smooth highway stability for Lumley-to-Wellington and outer Western Area corridors.', 'https://images.unsplash.com/photo-1653064098555-ae5a6e81ec05?auto=format&fit=crop&w=1000&q=80')
+ON CONFLICT (slug) DO NOTHING;
+
+-- 3. SEED FEE TYPES (Tariff Rates in Sierra Leonean Leones)
 INSERT INTO public.fee_types (id, code, name, description, default_amount, billing_cycle, is_custom_allowed, is_active)
 VALUES
     ('22222222-2222-2222-2222-222222222001', 'DAILY_LEVY', 'Daily Levy', 'Standard daily operational union road dues', 25000.00, 'DAILY', false, true),
@@ -23,38 +34,37 @@ VALUES
     ('22222222-2222-2222-2222-222222222004', 'CUSTOM_PAYMENT', 'Custom Payment', 'Special levies, welfare contributions, or penalty arrears', 0.00, 'CUSTOM', true, true)
 ON CONFLICT (code) DO NOTHING;
 
--- 3. SEED PROFILES
--- Note: In production Supabase, profiles link to auth.users. Here we provide mock UUIDs for standalone SQL testing.
+-- 4. SEED PROFILES (Real Unsplash Human Portraits)
 INSERT INTO public.profiles (id, username, full_name, phone_number, role, avatar_url, auth_provider)
 VALUES
-    ('33333333-3333-3333-3333-333333333001', 'admin_usman', 'Alhaji Osman Bah (Admin)', '+232 76 123456', 'admin', 'https://api.dicebear.com/7.x/bottts/svg?seed=admin', 'email'),
-    ('33333333-3333-3333-3333-333333333002', 'inspector_alpha', 'Officer Alpha Sesay', '+232 77 998877', 'inspector', 'https://api.dicebear.com/7.x/bottts/svg?seed=alpha', 'email'),
-    ('33333333-3333-3333-3333-333333333003', 'exec_mohamed', 'Chief Mohamed Mansaray', '+232 78 443322', 'executive', 'https://api.dicebear.com/7.x/bottts/svg?seed=exec', 'email'),
-    ('33333333-3333-3333-3333-333333333004', 'R001', 'Alhaji Bah', '+232 76 123456', 'rider', 'https://api.dicebear.com/7.x/bottts/svg?seed=R001', 'email'),
-    ('33333333-3333-3333-3333-333333333005', 'R002', 'Siddiq Kamara', '+232 88 987654', 'rider', 'https://api.dicebear.com/7.x/bottts/svg?seed=R002', 'email'),
-    ('33333333-3333-3333-3333-333333333006', 'R003', 'Ibrahim Bah', '+232 88 057322', 'rider', 'https://api.dicebear.com/7.x/bottts/svg?seed=R003', 'email')
+    ('33333333-3333-3333-3333-333333333001', 'admin_usman', 'Alhaji Osman Bah', '+232 76 123456', 'admin', 'https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=400&h=400&fit=crop&crop=faces&q=80', 'email'),
+    ('33333333-3333-3333-3333-333333333002', 'inspector_alpha', 'Officer Alpha Sesay', '+232 77 998877', 'inspector', 'https://images.unsplash.com/photo-1523824921871-d6f1a15151f1?w=400&h=400&fit=crop&crop=faces&q=80', 'email'),
+    ('33333333-3333-3333-3333-333333333003', 'exec_mohamed', 'Chief Mohamed Mansaray', '+232 78 443322', 'executive', 'https://images.unsplash.com/photo-1507152832244-10d45c7eda57?w=400&h=400&fit=crop&crop=faces&q=80', 'email'),
+    ('33333333-3333-3333-3333-333333333004', 'R001', 'Alhaji Bah', '+232 76 123456', 'rider', 'https://images.unsplash.com/photo-1506277886164-e25aa3f4ef7f?w=400&h=400&fit=crop&crop=faces&q=80', 'email'),
+    ('33333333-3333-3333-3333-333333333005', 'R002', 'Siddiq Kamara', '+232 88 987654', 'rider', 'https://images.unsplash.com/photo-1531384441138-2736e62e0919?w=400&h=400&fit=crop&crop=faces&q=80', 'email'),
+    ('33333333-3333-3333-3333-333333333006', 'R003', 'Ibrahim Bah', '+232 88 057322', 'rider', 'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?w=400&h=400&fit=crop&crop=faces&q=80', 'email')
 ON CONFLICT (id) DO NOTHING;
 
--- 4. SEED RIDERS
-INSERT INTO public.riders (id, rider_code, profile_id, full_name, phone_number, license_number, zone_id, emergency_contact_name, emergency_contact_phone, status, registered_at)
+-- 5. SEED RIDERS
+INSERT INTO public.riders (id, rider_code, profile_id, full_name, phone_number, license_number, zone_id, avatar_url, emergency_contact_name, emergency_contact_phone, status, registered_at)
 VALUES
-    ('44444444-4444-4444-4444-444444444001', 'R001', '33333333-3333-3333-3333-333333333004', 'Alhaji Bah', '076123456', 'SL-LIC-9981', '11111111-1111-1111-1111-111111111001', 'Fatmata Bah', '076998811', 'ACTIVE', NOW() - INTERVAL '60 days'),
-    ('44444444-4444-4444-4444-444444444002', 'R002', '33333333-3333-3333-3333-333333333005', 'Siddiq Kamara', '088987654', 'SL-LIC-4432', '11111111-1111-1111-1111-111111111006', 'Kadiatu Kamara', '088223344', 'ACTIVE', NOW() - INTERVAL '45 days'),
-    ('44444444-4444-4444-4444-444444444003', 'R003', '33333333-3333-3333-3333-333333333006', 'Ibrahim Bah', '088057322', 'SL-LIC-8812', '11111111-1111-1111-1111-111111111001', 'Mariama Bah', '077556677', 'ACTIVE', NOW() - INTERVAL '10 days'),
-    ('44444444-4444-4444-4444-444444444004', 'R004', NULL, 'Santigie Koroma', '077334455', 'SL-LIC-7721', '11111111-1111-1111-1111-111111111003', 'Zainab Koroma', '077889900', 'ACTIVE', NOW() - INTERVAL '30 days'),
-    ('44444444-4444-4444-4444-444444444005', 'R005', NULL, 'Brima Bangura', '078990011', 'SL-LIC-5510', '11111111-1111-1111-1111-111111111002', 'Hawa Bangura', '078112233', 'ACTIVE', NOW() - INTERVAL '20 days'),
-    ('44444444-4444-4444-4444-444444444006', 'R006', NULL, 'Dauda Conteh', '076554433', 'SL-LIC-6623', '11111111-1111-1111-1111-111111111005', 'Aminata Conteh', '076223344', 'ACTIVE', NOW() - INTERVAL '50 days')
+    ('44444444-4444-4444-4444-444444444001', 'R001', '33333333-3333-3333-3333-333333333004', 'Alhaji Bah', '076123456', 'SL-LIC-9981', '11111111-1111-1111-1111-111111111001', 'https://images.unsplash.com/photo-1506277886164-e25aa3f4ef7f?w=400&h=400&fit=crop&crop=faces&q=80', 'Fatmata Bah', '076998811', 'ACTIVE', NOW() - INTERVAL '60 days'),
+    ('44444444-4444-4444-4444-444444444002', 'R002', '33333333-3333-3333-3333-333333333005', 'Siddiq Kamara', '088987654', 'SL-LIC-4432', '11111111-1111-1111-1111-111111111006', 'https://images.unsplash.com/photo-1531384441138-2736e62e0919?w=400&h=400&fit=crop&crop=faces&q=80', 'Kadiatu Kamara', '088223344', 'ACTIVE', NOW() - INTERVAL '45 days'),
+    ('44444444-4444-4444-4444-444444444003', 'R003', '33333333-3333-3333-3333-333333333006', 'Ibrahim Bah', '088057322', 'SL-LIC-8812', '11111111-1111-1111-1111-111111111001', 'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?w=400&h=400&fit=crop&crop=faces&q=80', 'Mariama Bah', '077556677', 'ACTIVE', NOW() - INTERVAL '10 days'),
+    ('44444444-4444-4444-4444-444444444004', 'R004', NULL, 'Santigie Koroma', '077334455', 'SL-LIC-7721', '11111111-1111-1111-1111-111111111003', 'https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=400&h=400&fit=crop&crop=faces&q=80', 'Zainab Koroma', '077889900', 'ACTIVE', NOW() - INTERVAL '30 days'),
+    ('44444444-4444-4444-4444-444444444005', 'R005', NULL, 'Brima Bangura', '078990011', 'SL-LIC-5510', '11111111-1111-1111-1111-111111111002', 'https://images.unsplash.com/photo-1507152832244-10d45c7eda57?w=400&h=400&fit=crop&crop=faces&q=80', 'Hawa Bangura', '078112233', 'ACTIVE', NOW() - INTERVAL '20 days'),
+    ('44444444-4444-4444-4444-444444444006', 'R006', NULL, 'Dauda Conteh', '076554433', 'SL-LIC-6623', '11111111-1111-1111-1111-111111111005', 'https://images.unsplash.com/photo-1523824921871-d6f1a15151f1?w=400&h=400&fit=crop&crop=faces&q=80', 'Aminata Conteh', '076223344', 'ACTIVE', NOW() - INTERVAL '50 days')
 ON CONFLICT (rider_code) DO NOTHING;
 
--- 5. SEED MOTORCYCLES (BIKES)
-INSERT INTO public.bikes (id, plate_number, rider_id, zone_id, make, model, color, manufacture_year, chassis_number, inspection_status, is_inspected, total_dues_paid)
+-- 6. SEED MOTORCYCLES (BIKES WITH TYPES & REAL UNSPLASH PHOTOS)
+INSERT INTO public.bikes (id, plate_number, rider_id, zone_id, make, model, bike_type, color, manufacture_year, chassis_number, image_url, inspection_status, is_inspected, total_dues_paid)
 VALUES
-    ('55555555-5555-5555-5555-555555555001', 'BKE-101', '44444444-4444-4444-4444-444444444001', '11111111-1111-1111-1111-111111111001', 'Bajaj', 'Bajaj Boxer 150', 'Red', 2023, 'MD2A18AX8NC10101', 'PASSED', true, 75000.00),
-    ('55555555-5555-5555-5555-555555555002', 'BKE-202', '44444444-4444-4444-4444-444444444002', '11111111-1111-1111-1111-111111111006', 'TVS', 'TVS Star HLX', 'Blue', 2022, 'MD6A22BY9MC20202', 'FLAGGED', false, 45000.00),
-    ('55555555-5555-5555-5555-555555555003', 'BKE-103', '44444444-4444-4444-4444-444444444003', '11111111-1111-1111-1111-111111111001', 'TVS', 'TVS Star', 'Black', 2024, 'MD6A25CZ2PC30303', 'PASSED', true, 0.00),
-    ('55555555-5555-5555-5555-555555555004', 'BKE-304', '44444444-4444-4444-4444-444444444004', '11111111-1111-1111-1111-111111111003', 'Haojue', 'Haojue 125', 'Silver', 2023, 'LC3A19DX4NC40404', 'PASSED', true, 50000.00),
-    ('55555555-5555-5555-5555-555555555005', 'BKE-405', '44444444-4444-4444-4444-444444444005', '11111111-1111-1111-1111-111111111002', 'Bajaj', 'Bajaj Boxer 150', 'Yellow', 2021, 'MD2A15EX5MC50505', 'PENDING', false, 25000.00),
-    ('55555555-5555-5555-5555-555555555006', 'BKE-506', '44444444-4444-4444-4444-444444444006', '11111111-1111-1111-1111-111111111005', 'TVS', 'TVS XL 100', 'White', 2023, 'MD6A18FZ7NC60606', 'PASSED', true, 100000.00)
+    ('55555555-5555-5555-5555-555555555001', 'BKE-101', '44444444-4444-4444-4444-444444444001', '11111111-1111-1111-1111-111111111001', 'Bajaj', 'Bajaj Boxer 150', 'Standard Commuter', 'Red', 2023, 'MD2A18AX8NC10101', 'https://images.unsplash.com/photo-1710071334256-5c0bc0575b35?auto=format&fit=crop&w=1000&q=80', 'PASSED', true, 75000.00),
+    ('55555555-5555-5555-5555-555555555002', 'BKE-202', '44444444-4444-4444-4444-444444444002', '11111111-1111-1111-1111-111111111006', 'TVS', 'TVS Star HLX', 'Heavy-Duty Taxi', 'Blue', 2022, 'MD6A22BY9MC20202', 'https://images.unsplash.com/photo-1594333039869-a430070803d8?auto=format&fit=crop&w=1000&q=80', 'FLAGGED', false, 45000.00),
+    ('55555555-5555-5555-5555-555555555003', 'BKE-103', '44444444-4444-4444-4444-444444444003', '11111111-1111-1111-1111-111111111001', 'TVS', 'TVS Star', 'Urban Street', 'Black', 2024, 'MD6A25CZ2PC30303', 'https://images.unsplash.com/photo-1723507297977-423316adff87?auto=format&fit=crop&w=1000&q=80', 'PASSED', true, 0.00),
+    ('55555555-5555-5555-5555-555555555004', 'BKE-304', '44444444-4444-4444-4444-444444444004', '11111111-1111-1111-1111-111111111003', 'Haojue', 'Haojue 125', 'Utility & Cargo', 'Silver', 2023, 'LC3A19DX4NC40404', 'https://images.unsplash.com/photo-1588627541420-fce3f661b779?auto=format&fit=crop&w=1000&q=80', 'PASSED', true, 50000.00),
+    ('55555555-5555-5555-5555-555555555005', 'BKE-405', '44444444-4444-4444-4444-444444444005', '11111111-1111-1111-1111-111111111002', 'Bajaj', 'Bajaj Boxer 150', 'Standard Commuter', 'Yellow', 2021, 'MD2A15EX5MC50505', 'https://images.unsplash.com/photo-1710071334256-5c0bc0575b35?auto=format&fit=crop&w=1000&q=80', 'PENDING', false, 25000.00),
+    ('55555555-5555-5555-5555-555555555006', 'BKE-506', '44444444-4444-4444-4444-444444444006', '11111111-1111-1111-1111-111111111005', 'TVS', 'TVS XL 100', 'Light Step-Through', 'White', 2023, 'MD6A18FZ7NC60606', 'https://images.unsplash.com/photo-1617347454431-f49d7ff5c3b1?auto=format&fit=crop&w=1000&q=80', 'PASSED', true, 100000.00)
 ON CONFLICT (plate_number) DO NOTHING;
 
 -- 6. SEED IMMUTABLE DAILY LOGS

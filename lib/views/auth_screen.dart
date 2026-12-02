@@ -2,11 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../controllers/auth_controller.dart';
-import '../widgets/bike_rider_visual.dart';
+import '../controllers/union_controller.dart';
+import '../data/bike_catalog.dart';
+import '../models/bike.dart';
+import '../models/profile.dart';
+import '../models/rider.dart';
+import '../widgets/app_svg.dart';
+import '../widgets/profile_photo_picker.dart';
+import '../widgets/transit_flow_logo.dart';
+import 'register_rider_screen.dart';
 
-/// Screen 3: Login Modal / Authentication Screen
-/// Features Bike Rider Visual, "Continue with Google", "Sign In with Credentials" (supporting Username,
-/// Rider ID e.g. R001, or Bike Plate e.g. BKE-101), quick test role selector, and register/reset tabs.
+enum _AuthMode { login, register, reset }
+
+/// Teal-header & white-card Authentication Screen for TransitFlow SL.
 class AuthScreen extends StatefulWidget {
   final bool isModal;
   const AuthScreen({super.key, this.isModal = false});
@@ -15,8 +23,10 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _AuthScreenState extends State<AuthScreen> {
+  _AuthMode _mode = _AuthMode.login;
+
+  final FocusNode _queryFocusNode = FocusNode();
   final TextEditingController _queryController = TextEditingController(text: 'R001');
   final TextEditingController _passwordController = TextEditingController(text: 'password123');
 
@@ -28,22 +38,30 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   final TextEditingController _regPlateController = TextEditingController();
   final TextEditingController _regPasswordController = TextEditingController();
 
-  // Reset password controller
+  // Reset controller
   final TextEditingController _resetQueryController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _obscureRegPassword = true;
+  String? _selectedRegZoneId;
+  BikeTypeSpec _selectedRegBikeSpec = BikeCatalog.activeBikeTypes.first;
+  String? _regAvatarUrl;
   String? _feedbackMessage;
   bool _isSuccessFeedback = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    final union = context.read<UnionController>();
+    _regRiderCodeController.text = union.suggestNextRiderCode();
+    if (union.stations.isNotEmpty) {
+      _selectedRegZoneId = union.stations.first.id;
+    }
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _queryFocusNode.dispose();
     _queryController.dispose();
     _passwordController.dispose();
     _regRiderCodeController.dispose();
@@ -56,23 +74,27 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  void _handleSignIn(AuthController auth) async {
+  void _switchMode(_AuthMode next) {
     setState(() {
+      _mode = next;
       _feedbackMessage = null;
     });
+  }
+
+  Future<void> _handleSignIn(AuthController auth) async {
+    setState(() => _feedbackMessage = null);
 
     final success = await auth.signInWithCredentials(
       query: _queryController.text,
       password: _passwordController.text,
     );
 
+    if (!mounted) return;
     if (success) {
-      if (mounted) {
-        if (widget.isModal) {
-          Navigator.pop(context);
-        } else {
-          Navigator.pushReplacementNamed(context, '/home');
-        }
+      if (widget.isModal) {
+        Navigator.pop(context);
+      } else {
+        Navigator.pushReplacementNamed(context, '/home');
       }
     } else {
       setState(() {
@@ -82,464 +104,842 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     }
   }
 
-  void _handleGoogleSignIn(AuthController auth) async {
-    setState(() {
-      _feedbackMessage = null;
-    });
-
+  Future<void> _handleGoogleContinue(AuthController auth) async {
+    setState(() => _feedbackMessage = null);
     final success = await auth.signInWithGoogle();
+    if (!mounted) return;
     if (success) {
-      if (mounted) {
-        if (widget.isModal) {
-          Navigator.pop(context);
-        } else {
-          Navigator.pushReplacementNamed(context, '/home');
-        }
+      if (widget.isModal) {
+        Navigator.pop(context);
+      } else {
+        Navigator.pushReplacementNamed(context, '/home');
       }
+    } else {
+      setState(() {
+        _feedbackMessage = auth.errorMessage ?? 'Could not sign in with Google.';
+        _isSuccessFeedback = false;
+      });
     }
   }
 
-  void _handleDemoQuickLogin(AuthController auth, String role, String query) {
-    _queryController.text = query;
-    _passwordController.text = 'password123';
-    auth.switchRole(role);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Switched to ${role.toUpperCase()} profile ($query)'),
-        duration: const Duration(seconds: 2),
-        backgroundColor: AppTheme.primaryGreen,
-      ),
-    );
-    if (widget.isModal) {
-      Navigator.pop(context);
-    } else {
-      Navigator.pushReplacementNamed(context, '/home');
+  void _handleEmailContinue(AuthController auth) {
+    final q = _queryController.text.trim();
+    if (q.contains('@') && _passwordController.text.trim().isNotEmpty) {
+      _handleSignIn(auth);
+      return;
+    }
+    _queryController.clear();
+    _queryFocusNode.requestFocus();
+    setState(() {
+      _feedbackMessage = 'Enter your email address and password above, then tap Login.';
+      _isSuccessFeedback = true;
+    });
+  }
+
+  Future<void> _handleRegister(AuthController auth, UnionController union) async {
+    setState(() => _feedbackMessage = null);
+
+    final riderCode = _regRiderCodeController.text.trim();
+    final fullName = _regFullNameController.text.trim();
+    final phone = _regPhoneController.text.trim();
+    final license = _regLicenseController.text.trim();
+    final plate = _regPlateController.text.trim();
+    final password = _regPasswordController.text.trim();
+
+    if (riderCode.isEmpty ||
+        fullName.isEmpty ||
+        phone.isEmpty ||
+        license.isEmpty ||
+        plate.isEmpty ||
+        password.isEmpty) {
+      setState(() {
+        _feedbackMessage = 'Please complete all registration fields.';
+        _isSuccessFeedback = false;
+      });
+      return;
+    }
+
+    try {
+      final zoneId = _selectedRegZoneId ?? union.stations.first.id;
+      final res = await union.registerRiderWithBike(
+        riderCode: riderCode,
+        fullName: fullName,
+        phoneNumber: phone,
+        licenseNumber: license,
+        zoneId: zoneId,
+        password: password,
+        plateNumber: plate,
+        model: _selectedRegBikeSpec.model,
+        make: _selectedRegBikeSpec.make,
+        bikeType: _selectedRegBikeSpec.typeName,
+        color: _selectedRegBikeSpec.typicalColor,
+        imageUrl: _selectedRegBikeSpec.imageUrl,
+        avatarUrl: _regAvatarUrl,
+      );
+
+      final profile = res['profile'] as Profile;
+      final rider = res['rider'] as Rider;
+      final bike = res['bike'] as Bike;
+
+      auth.setAuthenticatedSession(profile: profile, rider: rider, bike: bike);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Welcome, ${rider.fullName} (${rider.riderCode})'),
+          backgroundColor: AppTheme.primaryTeal,
+        ),
+      );
+      if (widget.isModal) {
+        Navigator.pop(context);
+      } else {
+        Navigator.pushReplacementNamed(context, '/home');
+      }
+    } catch (e) {
+      setState(() {
+        _feedbackMessage = e.toString().replaceAll('Exception: ', '');
+        _isSuccessFeedback = false;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthController>();
+    final cardSurface = isDark ? const Color(0xFF0F172A) : Colors.white;
 
-    Widget content = SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 1. Prominent Rich Bike Rider Visual Artwork
-          const BikeRiderVisual(height: 185),
-
-          const SizedBox(height: 16),
-
-          // Tab Navigation Header (Sign In, Register Rider, Reset Password)
-          Container(
-            height: 48,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorSize: TabBarIndicatorSize.tab,
-              dividerColor: Colors.transparent,
-              indicator: BoxDecoration(
-                color: AppTheme.primaryGreen,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              labelColor: Colors.white,
-              unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              tabs: const [
-                Tab(text: 'Sign In'),
-                Tab(text: 'Register'),
-                Tab(text: 'Reset'),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          if (_feedbackMessage != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _isSuccessFeedback
-                    ? AppTheme.primaryGreen.withOpacity(0.12)
-                    : AppTheme.statusFlagged.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _isSuccessFeedback ? AppTheme.primaryGreen : AppTheme.statusFlagged,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    _isSuccessFeedback ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                    color: _isSuccessFeedback ? AppTheme.primaryGreen : AppTheme.statusFlagged,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _feedbackMessage!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: _isSuccessFeedback ? AppTheme.primaryGreen : AppTheme.statusFlagged,
-                        fontWeight: FontWeight.w600,
+    final bodyContent = Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppTheme.primaryTealDark,
+            AppTheme.primaryTeal,
+          ],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildTealHeader(),
+                      Expanded(
+                        child: Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: cardSurface,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(28),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.14),
+                                blurRadius: 24,
+                                offset: const Offset(0, -6),
+                              ),
+                            ],
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              22,
+                              26,
+                              22,
+                              24 + MediaQuery.viewPaddingOf(context).bottom,
+                            ),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOut,
+                              switchOutCurve: Curves.easeIn,
+                              child: Column(
+                                key: ValueKey(_mode),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (_feedbackMessage != null) _buildFeedbackBanner(),
+                                  if (_mode == _AuthMode.login)
+                                    _buildLoginCardContent(auth, isDark),
+                                  if (_mode == _AuthMode.register)
+                                    _buildRegisterCardContent(auth, isDark),
+                                  if (_mode == _AuthMode.reset)
+                                    _buildResetCardContent(isDark),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-
-          // Tab View Content
-          SizedBox(
-            height: 390,
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                // TAB 1: SIGN IN FORM
-                _buildSignInTab(auth, isDark),
-
-                // TAB 2: REGISTER QUICK FORM
-                _buildRegisterTab(auth, isDark),
-
-                // TAB 3: RESET PASSWORD TAB
-                _buildResetTab(isDark),
-              ],
-            ),
-          ),
-
-          const Divider(height: 28),
-
-          // Demo Quick Roles for easy evaluation
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.touch_app_rounded, size: 16, color: AppTheme.goldenAmber),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Instant Demo Sign-In (Tap to switch role):',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _buildRoleChip(
-                      label: 'Rider (R001)',
-                      role: 'rider',
-                      query: 'R001',
-                      icon: Icons.two_wheeler_rounded,
-                      color: AppTheme.primaryGreen,
-                      onTap: () => _handleDemoQuickLogin(auth, 'rider', 'R001'),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildRoleChip(
-                      label: 'Plate (BKE-101)',
-                      role: 'rider',
-                      query: 'BKE-101',
-                      icon: Icons.confirmation_number_rounded,
-                      color: AppTheme.primaryGreen,
-                      onTap: () => _handleDemoQuickLogin(auth, 'rider', 'BKE-101'),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildRoleChip(
-                      label: 'Inspector Alpha',
-                      role: 'inspector',
-                      query: 'inspector_alpha',
-                      icon: Icons.security_rounded,
-                      color: AppTheme.statusPending,
-                      onTap: () => _handleDemoQuickLogin(auth, 'inspector', 'inspector_alpha'),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildRoleChip(
-                      label: 'Admin Osman',
-                      role: 'admin',
-                      query: 'admin_usman',
-                      icon: Icons.admin_panel_settings_rounded,
-                      color: AppTheme.accentBlue,
-                      onTap: () => _handleDemoQuickLogin(auth, 'admin', 'admin_usman'),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildRoleChip(
-                      label: 'Executive Mansaray',
-                      role: 'executive',
-                      query: 'exec_mohamed',
-                      icon: Icons.account_balance_rounded,
-                      color: const Color(0xFF9C27B0),
-                      onTap: () => _handleDemoQuickLogin(auth, 'executive', 'exec_mohamed'),
-                    ),
-                  ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
-        ],
+            );
+          },
+        ),
       ),
     );
 
     if (widget.isModal) {
-      return Container(
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Modal handle
-            Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 4),
-              height: 4,
-              width: 44,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade400,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Flexible(child: content),
-          ],
+      return Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.88,
+            child: bodyContent,
+          ),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: const Text('TransitFlow SL Authentication'),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      body: SafeArea(child: content),
+      backgroundColor: AppTheme.primaryTealDark,
+      body: bodyContent,
     );
   }
 
-  Widget _buildSignInTab(AuthController auth, bool isDark) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Continue with Google Button
-        OutlinedButton.icon(
-          onPressed: auth.isLoading ? null : () => _handleGoogleSignIn(auth),
-          icon: Image.network(
-            'https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg',
-            height: 18,
-            width: 18,
-            errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata_rounded, size: 24, color: Colors.red),
-          ),
-          label: const Text(
-            'Continue with Google',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-          ),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 13),
-            side: BorderSide(
-              color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-            ),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
+  Widget _buildTealHeader() {
+    final String heading;
+    final String subheading;
+    switch (_mode) {
+      case _AuthMode.login:
+        heading = 'TransitFlow SL';
+        subheading = 'Freetown Okada Union Portal';
+        break;
+      case _AuthMode.register:
+        heading = 'Join TransitFlow SL';
+        subheading = 'Register your rider photo, bike & station';
+        break;
+      case _AuthMode.reset:
+        heading = 'Account Recovery';
+        subheading = 'Reset access via station verification';
+        break;
+    }
 
-        const SizedBox(height: 14),
-
-        Row(
-          children: [
-            Expanded(child: Divider(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10.0),
-              child: Text(
-                'OR SIGN IN WITH CREDENTIALS',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.6,
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                ),
-              ),
-            ),
-            Expanded(child: Divider(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-          ],
-        ),
-
-        const SizedBox(height: 14),
-
-        // Username / Rider ID / Bike Plate Field
-        TextField(
-          controller: _queryController,
-          decoration: const InputDecoration(
-            labelText: 'Username, Rider ID, or Plate',
-            hintText: 'e.g. R001, BKE-101, or admin_usman',
-            prefixIcon: Icon(Icons.person_pin_rounded),
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Password Field
-        TextField(
-          controller: _passwordController,
-          obscureText: _obscurePassword,
-          decoration: InputDecoration(
-            labelText: 'Password',
-            prefixIcon: const Icon(Icons.lock_outline_rounded),
-            suffixIcon: IconButton(
-              icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
-              onPressed: () {
-                setState(() {
-                  _obscurePassword = !_obscurePassword;
-                });
-              },
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 18),
-
-        // Sign In Button
-        ElevatedButton(
-          onPressed: auth.isLoading ? null : () => _handleSignIn(auth),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppTheme.primaryGreen,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          child: auth.isLoading
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                )
-              : const Text(
-                  'Sign In to TransitFlow SL',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRegisterTab(AuthController auth, bool isDark) {
-    return SingleChildScrollView(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
       child: Column(
         children: [
-          TextField(
-            controller: _regRiderCodeController,
-            decoration: const InputDecoration(
-              labelText: 'Proposed Rider ID (e.g. R007)',
-              prefixIcon: Icon(Icons.badge_rounded),
+          if (widget.isModal)
+            Align(
+              alignment: Alignment.topRight,
+              child: IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const AppSvg(AppSvgIcon.close, size: 20, color: Colors.white),
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _regFullNameController,
-            decoration: const InputDecoration(
-              labelText: 'Rider Full Name',
-              prefixIcon: Icon(Icons.person_outline_rounded),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _regPlateController,
-            decoration: const InputDecoration(
-              labelText: 'Motorcycle Plate (e.g. BKE-707)',
-              prefixIcon: Icon(Icons.two_wheeler_rounded),
-            ),
+          const TransitFlowLogo(
+            size: 62,
+            variant: TransitFlowLogoVariant.light,
           ),
           const SizedBox(height: 14),
-          ElevatedButton(
-            onPressed: () {
-              // Directs to the full registration screen
-              Navigator.pushNamed(context, '/register-rider');
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.accentBlue,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          Text(
+            heading,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+              letterSpacing: -0.5,
             ),
-            child: const Text('Open Full Rider Registration Form →'),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subheading,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.86),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildResetTab(bool isDark) {
+  Widget _buildFeedbackBanner() {
+    final tone = _isSuccessFeedback ? AppTheme.primaryTeal : AppTheme.statusFlagged;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tone.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          AppSvg(
+            _isSuccessFeedback ? AppSvgIcon.checkCircle : AppSvgIcon.alertTriangle,
+            color: tone,
+            size: 18,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _feedbackMessage!,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: tone,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoginCardContent(AuthController auth, bool isDark) {
+    final mutedText = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor = isDark ? const Color(0xFF273244) : const Color(0xFFE2E8F0);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Enter your registered Rider ID, Phone Number, or Username to receive credentials verification assistance from your station coordinator.',
-          style: TextStyle(fontSize: 13, height: 1.4),
+        Text(
+          'Welcome Back',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Sign in with your Email, Rider ID, or Bike Plate',
+          style: TextStyle(fontSize: 13, color: mutedText),
+        ),
+        const SizedBox(height: 20),
+
+        TextField(
+          controller: _queryController,
+          focusNode: _queryFocusNode,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            labelText: 'Email or Rider ID',
+            hintText: 'e.g. R001, BKE-101, or rider@transitflow.sl',
+            prefixIcon: Padding(
+              padding: EdgeInsets.all(13),
+              child: AppSvg(AppSvgIcon.mail, size: 18),
+            ),
+          ),
         ),
         const SizedBox(height: 14),
+
         TextField(
-          controller: _resetQueryController,
-          decoration: const InputDecoration(
-            labelText: 'Rider ID or Phone Number',
-            hintText: 'e.g. R001 or +232 76 123456',
-            prefixIcon: Icon(Icons.phonelink_lock_rounded),
+          controller: _passwordController,
+          obscureText: _obscurePassword,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) {
+            if (!auth.isLoading) _handleSignIn(auth);
+          },
+          decoration: InputDecoration(
+            labelText: 'Password',
+            hintText: 'Enter your password',
+            prefixIcon: const Padding(
+              padding: EdgeInsets.all(13),
+              child: AppSvg(AppSvgIcon.lock, size: 18),
+            ),
+            suffixIcon: IconButton(
+              icon: AppSvg(
+                _obscurePassword ? AppSvgIcon.eyeOff : AppSvgIcon.eye,
+                size: 18,
+              ),
+              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+            ),
           ),
         ),
-        const SizedBox(height: 16),
+
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () => _switchMode(_AuthMode.reset),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.primaryTeal,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            ),
+            child: const Text(
+              'Forgot Password?',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+
         ElevatedButton(
-          onPressed: () {
-            setState(() {
-              _feedbackMessage =
-                  'Password reset token generated and dispatched to station coordinator.';
-              _isSuccessFeedback = true;
-            });
-          },
+          onPressed: auth.isLoading ? null : () => _handleSignIn(auth),
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppTheme.goldenAmber,
-            foregroundColor: Colors.black87,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            backgroundColor: AppTheme.primaryTeal,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
-          child: const Text(
-            'Request Union Credential Reset',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
+          child: auth.isLoading
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                )
+              : const Text(
+                  'Login',
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                ),
+        ),
+
+        const SizedBox(height: 16),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              "Don't Have An Account? ",
+              style: TextStyle(fontSize: 13, color: mutedText),
+            ),
+            GestureDetector(
+              onTap: () => _switchMode(_AuthMode.register),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                child: Text(
+                  'Sign Up',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primaryTeal,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 22),
+
+        Row(
+          children: [
+            Expanded(child: Divider(color: borderColor, thickness: 1)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                'Or Continue With',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: mutedText,
+                ),
+              ),
+            ),
+            Expanded(child: Divider(color: borderColor, thickness: 1)),
+          ],
+        ),
+
+        const SizedBox(height: 16),
+
+        Row(
+          children: [
+            Expanded(
+              child: _socialContinueButton(
+                label: 'Google',
+                icon: const AppSvg(AppSvgIcon.google, size: 19),
+                isDark: isDark,
+                onTap: auth.isLoading ? null : () => _handleGoogleContinue(auth),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _socialContinueButton(
+                label: 'Email',
+                icon: AppSvg(
+                  AppSvgIcon.mail,
+                  size: 19,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+                isDark: isDark,
+                onTap: auth.isLoading ? null : () => _handleEmailContinue(auth),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildRoleChip({
+  Widget _socialContinueButton({
     required String label,
-    required String role,
-    required String query,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
+    required Widget icon,
+    required bool isDark,
+    required VoidCallback? onTap,
   }) {
-    return ActionChip(
-      avatar: Icon(icon, size: 14, color: color),
-      label: Text(
-        label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
-      ),
-      backgroundColor: color.withOpacity(0.12),
-      side: BorderSide(color: color.withOpacity(0.3)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    return OutlinedButton(
       onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        backgroundColor: isDark ? const Color(0xFF161E2E) : Colors.white,
+        foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
+        side: BorderSide(
+          color: isDark ? const Color(0xFF273244) : const Color(0xFFE2E8F0),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          icon,
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRegisterCardContent(AuthController auth, bool isDark) {
+    final union = context.watch<UnionController>();
+    final mutedText = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Create Account',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Upload your individual photo and register your bike details',
+          style: TextStyle(fontSize: 13, color: mutedText),
+        ),
+        const SizedBox(height: 16),
+
+        // Individual Photo Upload Section
+        ProfilePhotoPicker(
+          selectedAvatarUrl: _regAvatarUrl,
+          title: 'Individual Photo',
+          subtitle: 'Upload your portrait or choose a rider photo',
+          onAvatarChanged: (val) => setState(() => _regAvatarUrl = val),
+        ),
+        const SizedBox(height: 14),
+
+        TextField(
+          controller: _regFullNameController,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Full Name',
+            hintText: 'e.g. Mohamed Lamin Kamara',
+            prefixIcon: Padding(
+              padding: EdgeInsets.all(13),
+              child: AppSvg(AppSvgIcon.user, size: 18),
+            ),
+          ),
+        ),
+        const SizedBox(height: 11),
+
+        Row(
+          children: [
+            Expanded(
+              flex: 4,
+              child: TextField(
+                controller: _regRiderCodeController,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Rider ID',
+                  prefixIcon: Padding(
+                    padding: EdgeInsets.all(13),
+                    child: AppSvg(AppSvgIcon.badge, size: 18),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 6,
+              child: TextField(
+                controller: _regPhoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone Number',
+                  hintText: '+232 76 554433',
+                  prefixIcon: Padding(
+                    padding: EdgeInsets.all(13),
+                    child: AppSvg(AppSvgIcon.phone, size: 18),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 11),
+
+        TextField(
+          controller: _regLicenseController,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+            labelText: "Driver's Licence Number",
+            hintText: 'e.g. SL-LIC-7007',
+            prefixIcon: Padding(
+              padding: EdgeInsets.all(13),
+              child: AppSvg(AppSvgIcon.creditCard, size: 18),
+            ),
+          ),
+        ),
+        const SizedBox(height: 11),
+
+        DropdownButtonFormField<String>(
+          initialValue: _selectedRegZoneId,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Assigned Freetown Station',
+            prefixIcon: Padding(
+              padding: EdgeInsets.all(13),
+              child: AppSvg(AppSvgIcon.mapPin, size: 18),
+            ),
+          ),
+          items: union.stations
+              .map((z) => DropdownMenuItem(
+                    value: z.id,
+                    child: Text('${z.name} (${z.zoneCode})', overflow: TextOverflow.ellipsis),
+                  ))
+              .toList(),
+          onChanged: (val) => setState(() => _selectedRegZoneId = val),
+        ),
+        const SizedBox(height: 11),
+
+        Row(
+          children: [
+            Expanded(
+              flex: 5,
+              child: TextField(
+                controller: _regPlateController,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Bike Plate',
+                  hintText: 'BKE-707',
+                  prefixIcon: Padding(
+                    padding: EdgeInsets.all(13),
+                    child: AppSvg(AppSvgIcon.motorcycle, size: 18),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 6,
+              child: DropdownButtonFormField<String>(
+                initialValue: _selectedRegBikeSpec.id,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Bike Model',
+                ),
+                items: BikeCatalog.activeBikeTypes
+                    .map((spec) => DropdownMenuItem(
+                          value: spec.id,
+                          child: Text(spec.model, overflow: TextOverflow.ellipsis),
+                        ))
+                    .toList(),
+                onChanged: (val) {
+                  final found = BikeCatalog.activeBikeTypes.firstWhere(
+                    (s) => s.id == val,
+                    orElse: () => BikeCatalog.activeBikeTypes.first,
+                  );
+                  setState(() => _selectedRegBikeSpec = found);
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 11),
+
+        TextField(
+          controller: _regPasswordController,
+          obscureText: _obscureRegPassword,
+          decoration: InputDecoration(
+            labelText: 'Create Password (min 4 chars)',
+            prefixIcon: const Padding(
+              padding: EdgeInsets.all(13),
+              child: AppSvg(AppSvgIcon.lock, size: 18),
+            ),
+            suffixIcon: IconButton(
+              icon: AppSvg(
+                _obscureRegPassword ? AppSvgIcon.eyeOff : AppSvgIcon.eye,
+                size: 18,
+              ),
+              onPressed: () => setState(() => _obscureRegPassword = !_obscureRegPassword),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        ElevatedButton(
+          onPressed: union.isLoading ? null : () => _handleRegister(auth, union),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryTeal,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(50),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          child: union.isLoading
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                )
+              : const Text(
+                  'Sign Up',
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                ),
+        ),
+        const SizedBox(height: 10),
+
+        OutlinedButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => RegisterRiderScreen(
+                  initialRiderCode: _regRiderCodeController.text,
+                  initialFullName: _regFullNameController.text,
+                  initialPhoneNumber: _regPhoneController.text,
+                  initialLicenseNumber: _regLicenseController.text,
+                  initialPlateNumber: _regPlateController.text,
+                  initialAvatarUrl: _regAvatarUrl,
+                ),
+              ),
+            );
+          },
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(46),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: const Text('Full Registration (Bike Gallery & Specs)'),
+        ),
+        const SizedBox(height: 16),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Already have an account? ',
+              style: TextStyle(fontSize: 13, color: mutedText),
+            ),
+            GestureDetector(
+              onTap: () => _switchMode(_AuthMode.login),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                child: Text(
+                  'Login',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primaryTeal,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResetCardContent(bool isDark) {
+    final mutedText = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Forgot Password?',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Enter your registered email, Rider ID, or phone number to request a password reset through your station coordinator.',
+          style: TextStyle(fontSize: 13.5, height: 1.45, color: mutedText),
+        ),
+        const SizedBox(height: 18),
+        TextField(
+          controller: _resetQueryController,
+          decoration: const InputDecoration(
+            labelText: 'Email, Rider ID, or Phone Number',
+            hintText: 'e.g. R001 or +232 76 123456',
+            prefixIcon: Padding(
+              padding: EdgeInsets.all(13),
+              child: AppSvg(AppSvgIcon.phone, size: 18),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        ElevatedButton(
+          onPressed: () {
+            if (_resetQueryController.text.trim().isEmpty) {
+              setState(() {
+                _feedbackMessage = 'Please enter your Email, Rider ID, or Phone Number.';
+                _isSuccessFeedback = false;
+              });
+              return;
+            }
+            setState(() {
+              _feedbackMessage =
+                  'Reset request sent to your station coordinator for verification.';
+              _isSuccessFeedback = true;
+            });
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryTeal,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(50),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          child: const Text(
+            'Send Reset Request',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: TextButton.icon(
+            onPressed: () => _switchMode(_AuthMode.login),
+            icon: const AppSvg(
+              AppSvgIcon.arrowLeft,
+              size: 16,
+              color: AppTheme.primaryTeal,
+            ),
+            label: const Text(
+              'Back to Login',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppTheme.primaryTeal,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

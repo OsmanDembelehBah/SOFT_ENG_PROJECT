@@ -6,6 +6,7 @@ class Rider {
   final String phoneNumber;
   final String licenseNumber;
   final String zoneId;
+  String? avatarUrl;
   final String? emergencyContactName;
   final String? emergencyContactPhone;
   final String status; // 'ACTIVE', 'SUSPENDED', 'INACTIVE'
@@ -27,6 +28,7 @@ class Rider {
     required this.phoneNumber,
     required this.licenseNumber,
     required this.zoneId,
+    this.avatarUrl,
     this.emergencyContactName,
     this.emergencyContactPhone,
     this.status = 'ACTIVE',
@@ -50,6 +52,7 @@ class Rider {
       phoneNumber: json['phone_number'] as String,
       licenseNumber: json['license_number'] as String,
       zoneId: json['zone_id'] as String,
+      avatarUrl: json['avatar_url'] as String?,
       emergencyContactName: json['emergency_contact_name'] as String?,
       emergencyContactPhone: json['emergency_contact_phone'] as String?,
       status: json['status'] as String? ?? 'ACTIVE',
@@ -76,6 +79,7 @@ class Rider {
       'phone_number': phoneNumber,
       'license_number': licenseNumber,
       'zone_id': zoneId,
+      'avatar_url': avatarUrl,
       'emergency_contact_name': emergencyContactName,
       'emergency_contact_phone': emergencyContactPhone,
       'status': status,

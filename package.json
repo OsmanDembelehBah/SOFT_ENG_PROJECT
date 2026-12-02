@@ -1,0 +1,12 @@
+{
+  "name": "transit_flow_prisma",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Prisma ORM client for TransitFlow SL Supabase PostgreSQL database",
+  "dependencies": {
+    "@prisma/client": "^6.5.0"
+  },
+  "devDependencies": {
+    "prisma": "^6.5.0"
+  }
+}

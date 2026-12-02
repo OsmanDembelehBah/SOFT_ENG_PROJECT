@@ -23,9 +23,29 @@ class AuthController extends ChangeNotifier {
   bool get isExecutive => currentProfile?.isExecutive ?? false;
   bool get isRider => currentProfile?.isRider ?? true;
 
-  AuthController() {
-    // Default to Alhaji Bah (R001) for immediate interactive experience
-    _authService.switchToDemoRole('rider');
+  AuthController();
+
+  Map<String, dynamic>? previewAccountByQuery(String query) {
+    return _authService.previewAccountByQuery(query);
+  }
+
+  void setAuthenticatedSession({
+    required Profile profile,
+    Rider? rider,
+    Bike? bike,
+  }) {
+    _authService.setAuthenticatedSession(
+      profile: profile,
+      rider: rider,
+      bike: bike,
+    );
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  void updateCurrentAvatar(String? avatarUrl) {
+    _authService.updateCurrentAvatar(avatarUrl);
+    notifyListeners();
   }
 
   Future<bool> signInWithGoogle() async {
@@ -49,13 +69,20 @@ class AuthController extends ChangeNotifier {
   Future<bool> signInWithCredentials({
     required String query,
     required String password,
+    String? customAvatarUrl,
+    bool usePlaceholderAvatar = false,
   }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      await _authService.signInWithCredentials(query: query, password: password);
+      await _authService.signInWithCredentials(
+        query: query,
+        password: password,
+        customAvatarUrl: customAvatarUrl,
+        usePlaceholderAvatar: usePlaceholderAvatar,
+      );
       _isLoading = false;
       notifyListeners();
       return true;

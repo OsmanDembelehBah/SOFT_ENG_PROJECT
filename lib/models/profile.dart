@@ -4,7 +4,7 @@ class Profile {
   final String fullName;
   final String? phoneNumber;
   final String role; // 'rider', 'admin', 'inspector', 'executive'
-  final String? avatarUrl;
+  String? avatarUrl;
   final String authProvider;
   final DateTime createdAt;
   final DateTime updatedAt;

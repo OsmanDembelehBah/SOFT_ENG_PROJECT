@@ -15,6 +15,7 @@ import '../services/payment_service.dart';
 import '../services/inspection_service.dart';
 import '../services/station_service.dart';
 import '../services/governance_service.dart';
+import '../services/supabase_service.dart';
 import '../database/local_database.dart';
 
 class UnionController extends ChangeNotifier {
@@ -49,6 +50,20 @@ class UnionController extends ChangeNotifier {
   List<UnionAnnouncement> get announcements => _governanceService.getAllAnnouncements();
   List<AppNotification> get notifications => _governanceService.getAllNotifications();
   List<AuditTrailLog> get auditLogs => _governanceService.getAllAuditLogs();
+  String suggestNextRiderCode() => _db.suggestNextRiderCode();
+
+  void notifyDataSynced() {
+    notifyListeners();
+  }
+
+  Future<bool> syncFromSupabase() async {
+    _isLoading = true;
+    notifyListeners();
+    final ok = await SupabaseService().syncAllFromSupabase();
+    _isLoading = false;
+    notifyListeners();
+    return ok;
+  }
 
   // Search & Filter for Riders
   List<Rider> get filteredRiders {
@@ -183,9 +198,12 @@ class UnionController extends ChangeNotifier {
     required String plateNumber,
     required String model,
     String make = 'Bajaj',
+    String? bikeType,
     String color = 'Red',
     int manufactureYear = 2024,
     String? chassisNumber,
+    String? imageUrl,
+    String? avatarUrl,
     String? emergencyContactName,
     String? emergencyContactPhone,
   }) async {
@@ -204,12 +222,17 @@ class UnionController extends ChangeNotifier {
         plateNumber: plateNumber,
         model: model,
         make: make,
+        bikeType: bikeType,
         color: color,
         manufactureYear: manufactureYear,
         chassisNumber: chassisNumber,
+        imageUrl: imageUrl,
+        avatarUrl: avatarUrl,
         emergencyContactName: emergencyContactName,
         emergencyContactPhone: emergencyContactPhone,
       );
+
+      await SupabaseService().syncRegisterRiderWithBike(result);
 
       _isLoading = false;
       _statusMessage = 'Rider $fullName & bike $plateNumber registered successfully.';
