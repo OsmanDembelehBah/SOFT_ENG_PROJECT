@@ -88,7 +88,7 @@ Anon key embedded as default; rotate for production. RLS policies in Supabase mi
 Build with `flutter build apk/web/windows`. Configure Supabase project and env vars.
 
 ## Status
-Core features implemented; some modules (executive analytics) partial. See docs.
+Core features implemented, some modules (executive analytics) partial. See docs.
 
 ## License
 No license file present.
